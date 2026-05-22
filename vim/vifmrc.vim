@@ -7,12 +7,13 @@
 
 " ------------------------------------------------------------------------------
 set dotfiles
+set fzf
 
 " Command used to edit files in various contexts.  The default is vim.
 " If you would like to use another vi clone such as Elvis or Vile
 " you will need to change this setting.
 
-set vicmd=nvim
+set vicmd=vim
 " set vicmd=elvis\ -G\ termcap
 " set vicmd=vile
 
@@ -62,10 +63,6 @@ set vimhelp
 " press return on the file name set this.
 
 set norunexec
-
-" Selected color scheme
-
-colorscheme desert
 
 " Format for displaying time in file list. For example:
 " TIME_STAMP_FORMAT=%m/%d-%H:%M
@@ -494,3 +491,7 @@ nnoremap <c-b> :bmarks<cr>
 "
 " let $VIFM_SERVER_NAME = v:servername
 
+nnoremap <Space><Space> :command<cr>
+nnoremap <Space>p :find<cr>
+nnoremap <Space>f :grep<cr>
+nnoremap <Space>h :copen<cr>

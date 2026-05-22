@@ -101,7 +101,9 @@ map <F3> :setlocal spell! spelllang=ru_yo,en_us<CR>
 " /spelling ------------------
 
 " fzf ---------------------
-nmap <C-p> :Files<CR>
+nmap <Leader>p :Files<CR>
+nmap <Leader>f :Rg<CR>
+nmap <Leader><Leader> :Commands<CR>
 " /fzf ---------------------
 
 " change line with template
