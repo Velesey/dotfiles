@@ -7,7 +7,6 @@
 
 " ------------------------------------------------------------------------------
 set dotfiles
-set fzf
 
 " Command used to edit files in various contexts.  The default is vim.
 " If you would like to use another vi clone such as Elvis or Vile
@@ -410,14 +409,9 @@ nnoremap w :view<cr>
 vnoremap w :view<cr>gv
 
 " Open file for preview
-nnoremap o :!quicklook %"c:p<cr>
+" nnoremap o :!quicklook %"c:p<cr>
 " Open file in windows
-"nnoremap O :!start %c<cr>
-nnoremap O :!open %c<cr>
-
-" Open file in VsCode
-nnoremap i :!code %"c:p<cr>
-nnoremap I :!start nvim-qt %"c:p<cr>
+nnoremap o :!open %c<cr>
 
 " Open file in the background using its default program
 nnoremap gb :file &<cr>l
@@ -491,7 +485,7 @@ nnoremap <c-b> :bmarks<cr>
 "
 " let $VIFM_SERVER_NAME = v:servername
 
-nnoremap <Space><Space> :command<cr>
-nnoremap <Space>p :find<cr>
-nnoremap <Space>f :grep<cr>
+nnoremap <Space><Space> :FzfCommand<cr>
+nnoremap <Space>p :FzfFind<cr>
+nnoremap <Space>f :FzfGrep<cr>
 nnoremap <Space>h :copen<cr>
