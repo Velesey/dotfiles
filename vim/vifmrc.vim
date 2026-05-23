@@ -487,5 +487,7 @@ nnoremap <c-b> :bmarks<cr>
 
 nnoremap <Space><Space> :FzfCommand<cr>
 nnoremap <Space>p :FzfFind<cr>
-nnoremap <Space>f :FzfGrep<cr>
+nnoremap <Space>P :FzfFindStashed<cr>
+nnoremap <Space>f :FzfLiveGrep<cr>
+nnoremap <Space>F :FzfGrep<cr>
 nnoremap <Space>h :copen<cr>
