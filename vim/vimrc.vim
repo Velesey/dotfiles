@@ -48,7 +48,6 @@ Plug 'junegunn/fzf.vim'
 
 "moving 
 Plug 'bkad/camelcasemotion'
-Plug 'justinmk/vim-sneak'
 Plug 'matze/vim-move'
 Plug 'easymotion/vim-easymotion'
 

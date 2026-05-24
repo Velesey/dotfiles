@@ -29,13 +29,6 @@ map <Leader>ib <Plug>CamelCaseMotion_ib
 map <Leader>ie <Plug>CamelCaseMotion_ie
 " /camelCase ------------------
 
-" sneak ------------------
-map f <Plug>Sneak_f
-map F <Plug>Sneak_F
-map t <Plug>Sneak_t
-map T <Plug>Sneak_T
-" /sneak ------------------
-
 " windows-style ------------------
 map <leader>a ggVG
 map <leader>ф ggVG
