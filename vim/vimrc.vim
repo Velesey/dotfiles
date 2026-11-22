@@ -33,6 +33,11 @@ Plug 'tpope/vim-commentary'
 "git
 Plug 'tpope/vim-fugitive'
 Plug 'airblade/vim-gitgutter'
+" maintained diffview fork recommended by gitlab.nvim (renames detected like GitLab)
+Plug 'dlyongemallo/diffview-plus.nvim'
+"gitlab MR review, needs Go to build its server on first use
+Plug 'MunifTanjim/nui.nvim'
+Plug 'harrisoncramer/gitlab.nvim'
 
 "json
 Plug 'elzr/vim-json'
@@ -57,8 +62,7 @@ Plug 'sheerun/vim-polyglot'
 Plug 'ekalinin/Dockerfile.vim'
 
 "C#
-"Plug 'OmniSharp/omnisharp-vim'
-"Plug 'OrangeT/vim-csharp'
+Plug 'seblyng/roslyn.nvim'
 
 "Airline
 Plug 'vim-airline/vim-airline' "lean & mean status/tabline for vim that's light as air
@@ -100,11 +104,56 @@ Plug 'vim-scripts/ReplaceWithRegister'
 Plug 'vim-scripts/argtextobj.vim'
 
 Plug 'mhinz/vim-startify'
+" projects = startify sessions; no g:startify_session_persistence: mappings.vim asks before saving on exit / switch
+" NERDTree windows don't restore
+let g:startify_session_before_save = ['silent! NERDTreeClose']
 
 " selection
 Plug 'machakann/vim-highlightedyank'
 
 call plug#end()
+
+if has('nvim')
+    set completeopt=menuone,noselect,popup
+lua << EOF
+-- roslyn.nvim only calls vim.lsp.enable() from setup()
+pcall(function() require('roslyn').setup() end)
+-- native LSP (nvim 0.11+), no lspconfig; servers: npm i -g typescript (7+ has built-in LSP); rustup component add rust-analyzer
+-- zsh never adds ~/.cargo/bin to PATH, and GUI nvim (VimR) skips .zshrc where nvm (tsc, node) lives
+local function path_add(dir) if vim.fn.isdirectory(dir) == 1 then vim.env.PATH = dir .. ':' .. vim.env.PATH end end
+if vim.fn.executable('tsc') == 0 then
+  local tsc = vim.fn.glob('~/.nvm/versions/node/*/bin/tsc', false, true)
+  if #tsc > 0 then path_add(vim.fn.fnamemodify(tsc[#tsc], ':h')) end
+end
+if vim.fn.executable('rust-analyzer') == 0 then path_add(vim.fn.expand('~/.cargo/bin')) end
+vim.lsp.config('tsgo', {
+  cmd = { 'tsc', '--lsp', '--stdio' },
+  filetypes = { 'javascript', 'javascriptreact', 'typescript', 'typescriptreact' },
+  root_markers = { 'tsconfig.json', 'jsconfig.json', 'package.json', '.git' },
+})
+vim.lsp.config('rust_analyzer', {
+  cmd = { 'rust-analyzer' },
+  filetypes = { 'rust' },
+  -- Cargo.lock first so workspace members share one server instead of one per crate
+  root_dir = function(buf, on_dir) on_dir(vim.fs.root(buf, 'Cargo.lock') or vim.fs.root(buf, { 'Cargo.toml', '.git' })) end,
+})
+vim.lsp.enable({ 'tsgo', 'rust_analyzer' })
+-- built-in LSP autocomplete (pops up after '.', '(' etc.)
+vim.api.nvim_create_autocmd('LspAttach', { callback = function(ev)
+  local c = vim.lsp.get_client_by_id(ev.data.client_id)
+  if not (c and c.server_capabilities.completionProvider) then return end
+  vim.lsp.completion.enable(true, c.id, ev.buf, { autotrigger = true })
+  -- servers (Roslyn) ignore letters as trigger characters, so request it ourselves while typing a word
+  vim.api.nvim_create_autocmd('InsertCharPre', {
+    buffer = ev.buf,
+    group = vim.api.nvim_create_augroup('lsp_autocomplete_' .. ev.buf, {}),
+    callback = function()
+      if vim.v.char:match('[%a_]') and vim.fn.pumvisible() == 0 then vim.schedule(vim.lsp.completion.get) end
+    end,
+  })
+end })
+EOF
+endif
 
 
 "themes

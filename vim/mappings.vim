@@ -45,6 +45,10 @@ map <leader>м "*p
 map gn :bn<cr>
 map gp :bp<cr>
 
+tnoremap <Esc> <C-\><C-n>
+" fzf runs in a terminal buffer and needs its own Esc to close
+autocmd FileType fzf tnoremap <buffer> <Esc> <Esc>
+
 " markdown table ------------------
 noremap zn f\|
 noremap <C-l> f\|
@@ -94,13 +98,222 @@ map <F3> :setlocal spell! spelllang=ru_yo,en_us<CR>
 " /spelling ------------------
 
 " fzf ---------------------
-nmap <Leader>p :Files<CR>
-nmap <Leader>f :Rg<CR>
+" Space p — files, Space f — rg. In the popup Ctrl-O goes one directory up, query kept.
+let s:fzf_up = 'ctrl-o'
+function! s:FzfUp(rg, dir, query) abort
+  let dir = fnamemodify(a:dir, ':p')
+  let spec = {'dir': dir, 'sink*': function('s:FzfUpSink', [a:rg, dir]),
+        \ 'options': ['--print-query', '--expect', s:fzf_up . ',ctrl-t,ctrl-x,ctrl-v',
+        \             '--query', a:query, '--prompt', fnamemodify(dir, ':~')]}
+  if a:rg
+    let spec.source = 'rg --column --line-number --no-heading --color=always --smart-case -- ""'
+    let spec.options += ['--ansi', '--delimiter', ':', '--nth', '4..', '--preview-window', '+{2}-/2']
+  endif
+  call fzf#run(fzf#wrap(fzf#vim#with_preview(spec)))
+endfunction
+function! s:FzfUpSink(rg, dir, lines) abort
+  let [query, key] = a:lines[:1]
+  if key ==# s:fzf_up
+    " fzf lcd's this window to the popup dir before the sink and would restore it in the next popup instead
+    if exists('w:fzf_pushd') | execute w:fzf_pushd.command fnameescape(w:fzf_pushd.origin) | unlet w:fzf_pushd | endif
+    " direct call, not a timer: fzf.vim re-focuses a popup opened from a sink, a timer-opened one loses the next key
+    return s:FzfUp(a:rg, fnamemodify(a:dir, ':h:h'), query)
+  endif
+  if len(a:lines) < 3 | return | endif
+  let [file, lnum, col] = a:rg ? split(a:lines[2], ':')[:2] : [a:lines[2], 0, 0]
+  execute get({'ctrl-t': 'tabedit', 'ctrl-x': 'split', 'ctrl-v': 'vsplit'}, key, 'edit') fnameescape(a:dir . file)
+  if lnum | call cursor(lnum, col) | endif
+endfunction
+nnoremap <silent> <Leader>p :call <SID>FzfUp(0, getcwd(), '')<CR>
+nnoremap <silent> <Leader>f :call <SID>FzfUp(1, getcwd(), '')<CR>
+" Space o — file structure like Rider, in source order: LSP symbols in Neovim (roslyn), else ctags (:BTags)
+if has('nvim')
+lua << EOF
+function _G.FzfLspSymbols()
+  local res = vim.lsp.buf_request_sync(0, 'textDocument/documentSymbol',
+    { textDocument = vim.lsp.util.make_text_document_params() }, 3000) or {}
+  local items = {}
+  for id, r in pairs(res) do
+    vim.list_extend(items, vim.lsp.util.symbols_to_items(r.result or {}, 0, vim.lsp.get_client_by_id(id).offset_encoding))
+  end
+  table.sort(items, function(a, b) return a.lnum < b.lnum or (a.lnum == b.lnum and a.col < b.col) end)
+  return vim.tbl_map(function(it) return it.lnum .. ':' .. it.col .. ':' .. it.text end, items)
+end
+EOF
+endif
+function! s:FileStructure() abort
+  let items = has('nvim') ? luaeval('FzfLspSymbols()') : []
+  if empty(items)
+    return fzf#vim#buffer_tags('', 'ctags -f - --sort=no --excmd=number ' . fzf#shellescape(expand('%')),
+          \ fzf#vim#with_preview({'placeholder': '{2}:{3..}'}))
+  endif
+  call fzf#run(fzf#wrap(fzf#vim#with_preview({'source': items, 'sink': function('s:FileStructureSink'),
+        \ 'placeholder': fzf#shellescape(expand('%')) . ':{1}',
+        \ 'options': ['--layout=reverse-list', '--delimiter', ':', '--with-nth', '3..', '--prompt', 'Symbols> ', '--preview-window', '+{1}-/2']})))
+endfunction
+function! s:FileStructureSink(line) abort
+  normal! m'
+  call call('cursor', map(split(a:line, ':')[:1], 'str2nr(v:val)'))
+endfunction
+nnoremap <silent> <Leader>o :call <SID>FileStructure()<CR>
 nmap <Leader><Leader> :Commands<CR>
+" Space P — open a saved project (startify session: cwd + open files); :ProjectSave [name] saves it, default name is the cwd folder
+command! -nargs=? -complete=customlist,startify#session_list ProjectSave call mkdir(startify#get_session_path(), 'p') | execute 'SSave!' (empty(<q-args>) ? fnamemodify(getcwd(), ':t') : <q-args>)
+" :ProjectDelete[!] [name] — default is the open project, ! skips the confirm
+command! -nargs=? -bang -complete=customlist,startify#session_list ProjectDelete SDelete<bang> <args>
+" :ProjectRename new name — renames the open project
+function! s:ProjectRename(name) abort
+  let old = resolve(v:this_session) " resolve: loaded via __LAST__ symlink
+  if !filereadable(old) | echo 'No project is open' | return | endif
+  if index(startify#session_list(''), a:name) >= 0 | echo 'Project already exists: ' . a:name | return | endif
+  " save under the new name instead of rename(): SSave also re-points startify's __LAST__ link
+  execute 'SSave!' a:name
+  call delete(old)
+endfunction
+command! -nargs=1 ProjectRename call s:ProjectRename(<q-args>)
+function! s:ProjectPick() abort
+  " startify closes every buffer with %bdelete! on load, which drops unsaved edits
+  let modified = map(getbufinfo({'bufmodified': 1}), 'empty(v:val.name) ? "[No Name]" : fnamemodify(v:val.name, ":~:.")')
+  if !empty(modified)
+    echohl WarningMsg | echo 'Save first: ' . join(modified, ', ') | echohl None
+    return
+  endif
+  call fzf#run(fzf#wrap({'source': startify#session_list(''), 'sink': function('s:ProjectOpen'), 'options': ['--prompt', 'Projects> ']}))
+endfunction
+function! s:ProjectOpen(name) abort
+  call s:ProjectAskSave()
+  call startify#session_load(0, a:name)
+endfunction
+" open project: ask before saving its files/windows, on vim exit and on switching
+function! s:ProjectAskSave() abort
+  let cur = resolve(v:this_session)
+  if filereadable(cur) && confirm('Save project "' . fnamemodify(cur, ':t') . '"?', "&Yes\n&No", 1) == 1
+    call startify#session_write(fnameescape(cur))
+  endif
+endfunction
+augroup project_save
+  autocmd!
+  autocmd VimLeavePre * call s:ProjectAskSave()
+augroup END
+nnoremap <silent> <Leader>P :call <SID>ProjectPick()<CR>
 " /fzf ---------------------
 
 " change line with template
 map <Leader>x _yiw"zPf$Plxj
+
+" lsp ---------------------
+" completion menu: Enter accepts the selected item (like Ctrl-y), otherwise a normal Enter
+inoremap <expr> <CR> complete_info(['selected']).selected != -1 ? "\<C-y>" : "\<CR>"
+if has('nvim')
+lua << EOF
+-- usages in fzf.vim with preview, Enter jumps to the selected one
+local function usages()
+  vim.lsp.buf.references(nil, { on_list = function(t)
+    local lines = vim.tbl_map(function(it)
+      return ('%s:%d:%d:%s'):format(vim.fn.fnamemodify(it.filename, ':.'), it.lnum, it.col, vim.trim(it.text))
+    end, t.items)
+    vim.fn['fzf#run'](vim.fn['fzf#wrap']('usages', vim.fn['fzf#vim#with_preview']({
+      source = lines,
+      options = { '--delimiter', ':', '--preview-window', '+{2}-/2', '--prompt', 'Usages> ' },
+      sink = function(line)
+        local f, l, c = line:match('^(.-):(%d+):(%d+):')
+        vim.cmd("normal! m'")
+        vim.cmd.edit(vim.fn.fnameescape(f))
+        vim.api.nvim_win_set_cursor(0, { tonumber(l), tonumber(c) - 1 })
+      end,
+    })))
+  end })
+end
+
+vim.api.nvim_create_autocmd('LspAttach', { callback = function(ev)
+  -- gd like IdeaVim: jump to the definition, or list usages when already on it
+  vim.keymap.set('n', 'gd', function()
+    local line, file = vim.fn.line('.'), vim.api.nvim_buf_get_name(0)
+    vim.lsp.buf.definition({ on_list = function(t)
+      local it = t.items[1]
+      if #t.items == 1 and it.filename == file and it.lnum == line then
+        return usages()
+      end
+      vim.fn.setqflist({}, ' ', t)
+      vim.cmd(#t.items == 1 and 'cfirst' or 'copen')
+    end })
+  end, { buffer = ev.buf })
+  vim.keymap.set('n', '<F12>', usages, { buffer = ev.buf })
+  -- Space+m: menu of LSP commands, (key) is the direct shortcut
+  vim.keymap.set('n', '<leader>m', function()
+    local items = {
+      { 'Code actions (gra)', vim.lsp.buf.code_action },
+      { 'Rename (grn)', vim.lsp.buf.rename },
+      { 'Definition (gd)', vim.lsp.buf.definition },
+      { 'Usages (F12)', usages },
+      { 'Implementations (gri)', vim.lsp.buf.implementation },
+      { 'Type definition', vim.lsp.buf.type_definition },
+      { 'Incoming calls', vim.lsp.buf.incoming_calls },
+      { 'Hover docs (K)', vim.lsp.buf.hover },
+      { 'File symbols (gO)', vim.lsp.buf.document_symbol },
+      { 'Project symbols', vim.lsp.buf.workspace_symbol },
+      { 'Format file', vim.lsp.buf.format },
+      { 'File errors', vim.diagnostic.setloclist },
+      { 'Project errors', vim.diagnostic.setqflist },
+      { 'Roslyn: restart', function() vim.cmd('Roslyn restart') end },
+      { 'Roslyn: choose .sln', function() vim.cmd('Roslyn target') end },
+    }
+    vim.ui.select(items, { prompt = 'LSP', format_item = function(i) return i[1] end },
+      function(i) if i then i[2]() end end)
+  end, { buffer = ev.buf })
+end })
+EOF
+endif
+" /lsp ---------------------
+
+" git changes (diffview) ---------------------
+" Space gd — uncommitted changes, Space gm — branch vs origin default branch (like a MR),
+" Space gh — current file history, Space gH — repo log. q closes, Tab/S-Tab next/prev file, g? help
+if has('nvim')
+lua << EOF
+local ok, diffview = pcall(require, 'diffview')
+if ok then
+  local q = { { 'n', 'q', '<Cmd>DiffviewClose<CR>', { desc = 'Close diffview' } } }
+  diffview.setup({
+    use_icons = false, -- nvim-web-devicons isn't installed
+    keymaps = { view = q, file_panel = q, file_history_panel = q },
+  })
+end
+
+-- GitLab MR review, plugin's default keys: glc choose MR, glS review current branch, gld discussions,
+-- glA approve, gls summary, glQ close, g? help. In the diff: c comment, s suggestion
+local ok_gl, gitlab = pcall(require, 'gitlab')
+if ok_gl then
+  gitlab.setup({
+    -- token from glab's login for the origin host, so no token lives in dotfiles or env
+    auth_provider = function()
+      local remote = vim.trim(vim.fn.system({ 'git', 'remote', 'get-url', 'origin' }))
+      local host = (remote:match('^%w+://([^/]+)') or remote:match('^[^@]+@([^:]+):') or ''):gsub('^.*@', ''):gsub(':%d+$', '')
+      local token = vim.trim(vim.fn.system({ 'glab', 'config', 'get', 'token', '--host', host }))
+      if vim.v.shell_error ~= 0 or token == '' then
+        local err = 'gitlab.nvim: no glab token for "' .. host .. '", run: glab auth login --hostname ' .. host
+        vim.notify(err, vim.log.levels.ERROR)
+        return nil, nil, err
+      end
+      return token, 'https://' .. host, nil
+    end,
+  })
+  -- shortcut: gitlab.nvim copies colors as gui hex, so without 'termguicolors' (tmux, old terminals) every :colorscheme
+  -- errors; here it just leaves its tree uncolored. Drop once fixed upstream (lua/gitlab/colors.lua)
+  for _, au in ipairs(vim.api.nvim_get_autocmds({ event = 'ColorScheme' })) do
+    if au.desc == 'Set up highlight groups' and au.callback then
+      vim.api.nvim_del_autocmd(au.id)
+      vim.api.nvim_create_autocmd({ 'VimEnter', 'ColorScheme' }, { callback = function() pcall(au.callback) end })
+    end
+  end
+end
+EOF
+nnoremap <leader>gd <Cmd>DiffviewOpen<CR>
+nnoremap <leader>gm <Cmd>exe 'DiffviewOpen' get(systemlist('git symbolic-ref -q --short refs/remotes/origin/HEAD 2>/dev/null'), 0, 'origin/master') . '...HEAD'<CR>
+nnoremap <leader>gh <Cmd>DiffviewFileHistory %<CR>
+nnoremap <leader>gH <Cmd>DiffviewFileHistory<CR>
+endif
+" /git changes ---------------------
 
 if exists('g:vscode')
 " vscode bookmarks plugin ------------------
