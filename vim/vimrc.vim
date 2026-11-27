@@ -17,6 +17,15 @@ endfunction
 let g:airline#extensions#tabline#buffers_label = '%@ProjectPick@%{ProjectLabel("buffers")}%X'
 let g:airline#extensions#tabline#tabs_label = '%@ProjectPick@%{ProjectLabel("tabs")}%X'
 " VimR shows this tabline only with its own tab bar off (Preferences, uses-custom-tab = 0)
+" VimR window title: open project — file; %( %) drops the dash when no project is open
+let &titlestring = '%(%{ProjectLabel("")} — %)%t'
+" VimR retitles the window with the bare file name on every buffer switch, and nvim resends only a changed title,
+" so once VimR is done blank the title and set it back; g:gui_vimr appears after this file, so it is checked at run time
+" shortcut: a fixed 100ms, raise it if the bare file name sometimes sticks after switching buffers
+augroup vimr_title
+  autocmd!
+  autocmd VimEnter,BufEnter * call timer_start(100, {-> get(g:, 'gui_vimr') ? execute('set notitle | redraw | set title') : 0})
+augroup END
 
 set showcmd
 

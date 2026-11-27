@@ -252,8 +252,26 @@ function! ProjectPick(...) abort
   call fzf#run(fzf#wrap({'source': startify#session_list(''), 'sink': function('s:ProjectOpen'), 'options': ['--prompt', 'Projects> ']}))
 endfunction
 function! s:ProjectOpen(name) abort
+  " already open in another VimR window: switch to it, like Rider, instead of loading it twice
+  if a:name !=# ProjectLabel('') && s:ProjectFocus(a:name) | return | endif
   call s:ProjectAskSave()
   call startify#session_load(0, a:name)
+endfunction
+" VimR titles windows 'project — file' (titlestring in vimrc.vim) and lists them in its Window menu; click the matching item
+" System Events needs Accessibility for VimR (System Settings > Privacy & Security), macOS asks on first use
+function! s:ProjectFocus(name) abort
+  if !get(g:, 'gui_vimr') | return 0 | endif
+  let out = trim(system(['osascript',
+        \ '-e', 'on run argv',
+        \ '-e', 'tell application "System Events" to tell process "VimR"',
+        \ '-e', 'set ms to menu items of menu "Window" of menu bar 1 whose name starts with (item 1 of argv)',
+        \ '-e', 'if ms is {} then return 0',
+        \ '-e', 'click item 1 of ms',
+        \ '-e', 'end tell',
+        \ '-e', 'return 1',
+        \ '-e', 'end run', a:name . ' — ']))
+  if v:shell_error | echohl ErrorMsg | echom 'Window switch failed (Accessibility for VimR?): ' . out | echohl None | endif
+  return out ==# '1'
 endfunction
 " open project: ask before saving its files/windows, on vim exit and on switching
 function! s:ProjectAskSave() abort
