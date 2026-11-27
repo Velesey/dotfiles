@@ -138,8 +138,18 @@ Plug 'vim-scripts/argtextobj.vim'
 
 Plug 'mhinz/vim-startify'
 " projects = startify sessions; no g:startify_session_persistence: mappings.vim asks before saving on exit / switch
-" NERDTree windows don't restore
-let g:startify_session_before_save = ['silent! NERDTreeClose']
+" NERDTree windows don't restore, so close it before saving; with 'equalalways' that close would even out
+" every window and the session would save those sizes instead of yours
+function! s:SessionCloseTree() abort
+  let ea = &equalalways
+  set noequalalways
+  silent! NERDTreeClose
+  let sizes = winrestcmd()
+  " switching 'equalalways' back on evens the windows out too: put the sizes back
+  let &equalalways = ea
+  execute sizes
+endfunction
+let g:startify_session_before_save = ['call ' . expand('<SID>') . 'SessionCloseTree()']
 
 " selection
 Plug 'machakann/vim-highlightedyank'
