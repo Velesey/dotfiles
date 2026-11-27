@@ -24,6 +24,10 @@ Plug 'tomasiser/vim-code-dark'
 Plug 'morhetz/gruvbox'
 Plug 'rakr/vim-one'
 Plug 'NLKNguyen/papercolor-theme'
+" nvim only (Lua); colorscheme tokyonight-moon is set in ~/.config/nvim/init.vim
+Plug 'folke/tokyonight.nvim'
+" base of colorscheme resharper-light / resharper-dark (~/.config/nvim/lua/resharper.lua): Rider's ReSharper schemes
+Plug 'Mofiqul/vscode.nvim'
 
 "surround 
 Plug 'tpope/vim-surround'
