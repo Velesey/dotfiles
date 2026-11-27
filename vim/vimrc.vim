@@ -42,6 +42,11 @@ Plug 'dlyongemallo/diffview-plus.nvim'
 "gitlab MR review, needs Go to build its server on first use
 Plug 'MunifTanjim/nui.nvim'
 Plug 'harrisoncramer/gitlab.nvim'
+" VS Code-like cmdline popup at the top (setup in the lua block below); nvim-notify is its notification view, needs nui.nvim above
+Plug 'rcarriga/nvim-notify'
+Plug 'folke/noice.nvim'
+" parsers noice highlights the cmdline with: :TSInstall regex bash (needs brew install tree-sitter-cli)
+Plug 'nvim-treesitter/nvim-treesitter', { 'branch': 'main', 'do': ':TSUpdate' }
 
 "json
 Plug 'elzr/vim-json'
@@ -122,6 +127,25 @@ if has('nvim')
 lua << EOF
 -- roslyn.nvim only calls vim.lsp.enable() from setup()
 pcall(function() require('roslyn').setup() end)
+-- command_palette: ':' and its completion menu float at the top center, like VS Code
+-- lsp.progress off: a server here sends $/progress without a token and noice's handler crashes on it (progress.lua:20)
+pcall(function() require('noice').setup({ presets = { command_palette = true }, lsp = { progress = { enabled = false } } }) end)
+-- vim.ui.select (Space m menu, code actions, Roslyn .sln) as an fzf quick pick: the default inputlist under noice
+-- doesn't echo the typed number and needs Enter. shortcut: Esc never calls on_choice(nil), fine for these callers, add it if a plugin waits on cancel
+vim.ui.select = function(items, opts, on_choice)
+  opts = opts or {}
+  local fmt = opts.format_item or tostring
+  local lines = {}
+  for i, item in ipairs(items) do lines[i] = i .. ': ' .. fmt(item) end
+  vim.fn['fzf#run'](vim.fn['fzf#wrap']({
+    source = lines,
+    options = { '--prompt', (opts.prompt or 'Select'):gsub(':?%s*$', '') .. '> ', '--delimiter', ': ', '--with-nth', '2..' },
+    sink = function(line)
+      local i = tonumber(line:match('^(%d+):'))
+      on_choice(items[i], i)
+    end,
+  }))
+end
 -- native LSP (nvim 0.11+), no lspconfig; servers: npm i -g typescript (7+ has built-in LSP); rustup component add rust-analyzer
 -- zsh never adds ~/.cargo/bin to PATH, and GUI nvim (VimR) skips .zshrc where nvm (tsc, node) lives
 local function path_add(dir) if vim.fn.isdirectory(dir) == 1 then vim.env.PATH = dir .. ':' .. vim.env.PATH end end
