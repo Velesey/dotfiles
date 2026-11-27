@@ -33,15 +33,11 @@ map <Leader>ie <Plug>CamelCaseMotion_ie
 
 " windows-style ------------------
 map <leader>a ggVG
-map <leader>ф ggVG
 
 nmap <leader>c "*yy
 vmap <leader>c "*y
-nmap <leader>с "*yy
-vmap <leader>с "*y
 
 map <leader>v "*p
-map <leader>м "*p
 " /windows-style ------------------
 
 map gn :bn<cr>
@@ -87,11 +83,9 @@ noremap <C-l> f\|
 noremap <C-h> F\|
 noremap zN f\|a
 inoremap <C-z>n <ESC>f\|a
-inoremap <C-z>т <ESC>f\|a
 noremap zp F\|
 noremap zP F\|i
 inoremap <C-z>p <ESC>F\|i
-inoremap <C-z>з <ESC>F\|i
 
 noremap <C-f> :Tabularize /\|<CR>
 " /markdown table ------------------
@@ -109,23 +103,9 @@ let g:multi_cursor_skip_key            = '<C-X>'
 let g:multi_cursor_quit_key            = '<Esc>'
 " /vim-multiple-cursors ---------------------
 
-" vim-surround ---------------
-nmap вы  <Plug>Dsurround
-nmap сы  <Plug>Csurround
-nmap сЫ  <Plug>CSurround
-nmap ны  <Plug>Ysurround
-nmap нЫ  <Plug>YSurround
-nmap ныы <Plug>Yssurround
-nmap нЫы <Plug>YSsurround
-nmap нЫЫ <Plug>YSsurround
-xmap пЫ  <Plug>VgSurround
-" /vim-surround --------------
-
 " spelling -------------------
 map <Leader>z [sz=1<CR>``
-map <Leader>я [sz=1<CR>``
 map <Leader>Z ]sz=1<CR>``
-map <Leader>Я ]sz=1<CR>``
 map <F3> :setlocal spell! spelllang=ru_yo,en_us<CR>
 " /spelling ------------------
 
@@ -408,6 +388,102 @@ nnoremap <leader>gh <Cmd>DiffviewFileHistory %<CR>
 nnoremap <leader>gH <Cmd>DiffviewFileHistory<CR>
 endif
 " /git changes ---------------------
+
+" Russian layout ---------------------
+" ruscmd (vimrc.vim) remaps single Cyrillic keys and built-in combos, not other mappings: Space з never reaches Space p.
+" So every mapping, buffer-local ones too, gets a Cyrillic twin: Space з, Ctrl-w ьд, пв (LSP gd).
+" Ctrl/Alt + Cyrillic arrive as <C-ц>/<M-р> (VimR; Alt in a terminal too) and are remapped to their Latin keys
+" Plain Vim (~/.vimrc) gets no twins (they're Lua), so it keeps the ones it needs by hand
+if !has('nvim')
+  map <leader>ф ggVG
+  nmap <leader>с "*yy
+  vmap <leader>с "*y
+  map <leader>м "*p
+  inoremap <C-z>т <ESC>f\|a
+  inoremap <C-z>з <ESC>F\|i
+  nmap вы  <Plug>Dsurround
+  nmap сы  <Plug>Csurround
+  nmap сЫ  <Plug>CSurround
+  nmap ны  <Plug>Ysurround
+  nmap нЫ  <Plug>YSurround
+  nmap ныы <Plug>Yssurround
+  nmap нЫы <Plug>YSsurround
+  nmap нЫЫ <Plug>YSsurround
+  xmap пЫ  <Plug>VgSurround
+  map <Leader>я [sz=1<CR>``
+  map <Leader>Я ]sz=1<CR>``
+endif
+if has('nvim')
+lua << EOF
+local en = [[qwertyuiop[]asdfghjkl;'zxcvbnm,.QWERTYUIOP{}ASDFGHJKL:"ZXCVBNM<>`~]]
+local tr = {}
+for i, c in ipairs(vim.fn.split([[йцукенгшщзхъфывапролджэячсмитьбюЙЦУКЕНГШЩЗХЪФЫВАПРОЛДЖЭЯЧСМИТЬБЮёЁ]], [[\zs]])) do
+  tr[en:sub(i, i)] = c
+end
+local modes = { 'n', 'x', 'o', 'i', 'c', 't' }
+
+-- plain chars through tr, <keys> kept; with mods also <C-w>/<M-h> → <C-ц>/<M-р>
+-- (both are needed: a terminal sends Ctrl + Cyrillic as plain Ctrl-W, VimR as <C-ц>)
+local function twin(lhs, mods)
+  local out, i = {}, 1
+  while i <= #lhs do
+    local key = lhs:match('^<[^<>]+>', i)
+    if key then
+      local mod, ch = key:match('^<([CMA])%-(%a)>$')
+      local r = mods and mod and tr[mod == 'C' and ch:lower() or ch]
+      out[#out + 1] = r and ('<' .. mod .. '-' .. r .. '>') or key
+      i = i + #key
+    else
+      local c = lhs:sub(i, i)
+      out[#out + 1] = tr[c] or c
+      i = i + 1
+    end
+  end
+  return table.concat(out)
+end
+
+local function add_twins(buf)
+  for _, mode in ipairs(modes) do
+    local maps = buf and vim.api.nvim_buf_get_keymap(buf, mode) or vim.api.nvim_get_keymap(mode)
+    local have = {}
+    for _, m in ipairs(maps) do have[m.lhs] = true end
+    for _, m in ipairs(maps) do
+      -- Insert/Cmdline/Terminal only after Ctrl/Alt: a plain-letter twin there would fire while typing Russian text
+      if not m.lhs:find('^<Plug>') and not m.lhs:find('^<SNR>') and (mode:match('[nxo]') or m.lhs:find('^<[CMA]%-')) then
+        for _, mods in ipairs({ false, true }) do
+          local lhs = twin(m.lhs, mods)
+          if not have[lhs] then
+            have[lhs] = true
+            local opts = { noremap = m.noremap == 1, silent = m.silent == 1, expr = m.expr == 1, nowait = m.nowait == 1,
+                           script = m.script == 1, callback = m.callback, desc = m.desc,
+                           replace_keycodes = m.expr == 1 and m.replace_keycodes == 1 or nil }
+            if buf then pcall(vim.api.nvim_buf_set_keymap, buf, mode, lhs, m.rhs or '', opts)
+            else pcall(vim.api.nvim_set_keymap, mode, lhs, m.rhs or '', opts) end
+          end
+        end
+      end
+    end
+  end
+end
+
+-- built-in Ctrl/Alt commands (Ctrl-o, Ctrl-r, Ctrl-w w...) and mappings reached through them; Ctrl-х = Ctrl-[ = Esc
+for c in ('abcdefghijklmnopqrstuvwxyz[]'):gmatch('.') do
+  for _, mode in ipairs(modes) do vim.api.nvim_set_keymap(mode, '<C-' .. tr[c] .. '>', '<C-' .. c .. '>', {}) end
+  if c:match('%a') then vim.keymap.set({ 'n', 'x', 'o' }, '<M-' .. tr[c] .. '>', '<M-' .. c .. '>', { remap = true }) end
+end
+
+local group = vim.api.nvim_create_augroup('ru_twins', {})
+-- buffer-local mappings come from FileType/LspAttach handlers and plugin windows: twin them after those handlers ran
+vim.api.nvim_create_autocmd({ 'BufEnter', 'FileType', 'LspAttach', 'TermOpen' }, { group = group, callback = function(ev)
+  vim.schedule(function() if vim.api.nvim_buf_is_valid(ev.buf) then add_twins(ev.buf) end end)
+end })
+-- global ones once plugins have mapped theirs; right away on Space rr
+if vim.v.vim_did_enter == 1 then add_twins() else
+  vim.api.nvim_create_autocmd('VimEnter', { group = group, once = true, callback = function() vim.schedule(add_twins) end })
+end
+EOF
+endif
+" /Russian layout ---------------------
 
 if exists('g:vscode')
 " vscode bookmarks plugin ------------------
