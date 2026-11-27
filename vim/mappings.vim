@@ -217,10 +217,14 @@ function! ProjectPick(...) abort
     for _ in range(50)
       if getchar(1) is 0 | sleep 10m | continue | endif
       let c = getchar()
-      if c isnot# "\<LeftRelease>" | call feedkeys(type(c) == v:t_number ? nr2char(c) : c) | endif
+      " after a double click it is <2-LeftRelease>
+      if keytrans(c) !~# 'LeftRelease>$' | call feedkeys(type(c) == v:t_number ? nr2char(c) : c) | endif
       break
     endfor
   endif
+  " another click (or a double click) while the picker is open would stack a second one: go back into the open one
+  let open = filter(getwininfo(), 'getbufvar(v:val.bufnr, "&filetype") ==# "fzf"')
+  if !empty(open) | call win_gotoid(open[0].winid) | startinsert | return | endif
   " startify closes every buffer with %bdelete! on load, which drops unsaved edits
   " only real file buffers: NERDTree and other nofile/terminal buffers get 'modified' without holding edits
   let modified = filter(getbufinfo({'bufmodified': 1}), 'empty(getbufvar(v:val.bufnr, "&buftype"))')
@@ -232,8 +236,15 @@ function! ProjectPick(...) abort
   call fzf#run(fzf#wrap({'source': startify#session_list(''), 'sink': function('s:ProjectOpen'), 'options': ['--prompt', 'Projects> ']}))
 endfunction
 function! s:ProjectOpen(name) abort
+  let cur = ProjectLabel('')
   " already open in another VimR window: switch to it, like Rider, instead of loading it twice
-  if a:name !=# ProjectLabel('') && s:ProjectFocus(a:name) | return | endif
+  if a:name !=# cur && s:ProjectFocus(a:name) | return | endif
+  " a project is open here: like Rider, offer a new VimR window (vimr CLI passes -c to the new window's nvim); Esc cancels
+  if get(g:, 'gui_vimr') && !empty(cur) && a:name !=# cur
+    let c = confirm('Open "' . a:name . '" in', "&New window\n&This window", 1)
+    if c == 1 | call jobstart(['vimr', '--nvim', '-c', 'call startify#session_load(0, ' . string(a:name) . ')']) | endif
+    if c != 2 | return | endif
+  endif
   call s:ProjectAskSave()
   call startify#session_load(0, a:name)
 endfunction
