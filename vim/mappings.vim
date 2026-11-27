@@ -1,4 +1,6 @@
-let mapleader=" " 
+let mapleader=" "
+" reload config without restarting nvim
+nnoremap <leader>rr <Cmd>source $MYVIMRC<CR>
 
 nmap <C-e> :NERDTreeToggle<CR>
 nmap <C-e><C-e> :NERDTreeFind<CR>
@@ -47,7 +49,10 @@ map gp :bp<cr>
 
 tnoremap <Esc> <C-\><C-n>
 " fzf runs in a terminal buffer and needs its own Esc to close
-autocmd FileType fzf tnoremap <buffer> <Esc> <Esc>
+augroup fzf_esc
+  autocmd!
+  autocmd FileType fzf tnoremap <buffer> <Esc> <Esc>
+augroup END
 
 " markdown table ------------------
 noremap zn f\|
@@ -225,7 +230,7 @@ local function usages()
   end })
 end
 
-vim.api.nvim_create_autocmd('LspAttach', { callback = function(ev)
+vim.api.nvim_create_autocmd('LspAttach', { group = vim.api.nvim_create_augroup('lsp_keymaps', {}), callback = function(ev)
   -- gd like IdeaVim: jump to the definition, or list usages when already on it
   vim.keymap.set('n', 'gd', function()
     local line, file = vim.fn.line('.'), vim.api.nvim_buf_get_name(0)

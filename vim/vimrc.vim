@@ -139,7 +139,7 @@ vim.lsp.config('rust_analyzer', {
 })
 vim.lsp.enable({ 'tsgo', 'rust_analyzer' })
 -- built-in LSP autocomplete (pops up after '.', '(' etc.)
-vim.api.nvim_create_autocmd('LspAttach', { callback = function(ev)
+vim.api.nvim_create_autocmd('LspAttach', { group = vim.api.nvim_create_augroup('lsp_completion', {}), callback = function(ev)
   local c = vim.lsp.get_client_by_id(ev.data.client_id)
   if not (c and c.server_capabilities.completionProvider) then return end
   vim.lsp.completion.enable(true, c.id, ev.buf, { autotrigger = true })
