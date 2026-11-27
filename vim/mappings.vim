@@ -279,7 +279,14 @@ function! ProjectPick(...) abort
     echohl WarningMsg | echom 'Save first: ' . join(modified, ', ') | echohl None
     return
   endif
-  call fzf#run(fzf#wrap({'source': startify#session_list(''), 'sink': function('s:ProjectOpen'), 'options': ['--prompt', 'Projects> ']}))
+  call fzf#run(fzf#wrap({'source': startify#session_list(''), 'sink': function('s:ProjectOpenAfterFzf'), 'options': ['--prompt', 'Projects> ']}))
+endfunction
+" the sink (and a timer it starts) runs while fzf's terminal mode is still on, where the :normal of a project's terminal window
+" fails mid-load and leaves windows half restored: load once that mode is left
+function! s:ProjectOpenAfterFzf(name) abort
+  if mode() !=# 't' | return s:ProjectOpen(a:name) | endif
+  let s:open = a:name
+  autocmd ModeChanged t:* ++once call timer_start(0, {-> s:ProjectOpen(s:open)})
 endfunction
 function! s:ProjectOpen(name) abort
   let cur = ProjectLabel('')
