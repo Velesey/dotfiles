@@ -46,6 +46,27 @@ map <leader>м "*p
 
 map gn :bn<cr>
 map gp :bp<cr>
+" Alt-hjkl — resize the window (macOS: Option needs "Option as Meta" in the terminal, else it types ˙∆˚¬)
+nnoremap <M-h> <Cmd>vertical resize -5<CR>
+nnoremap <M-l> <Cmd>vertical resize +5<CR>
+nnoremap <M-j> <Cmd>resize -2<CR>
+nnoremap <M-k> <Cmd>resize +2<CR>
+" Ctrl-w m hjkl — move the window into its neighbour: under the left/right one, right of the one below/above;
+" no neighbour that way — same as Ctrl-w HJKL. Moving into a split needs nvim_win_set_config (Neovim 0.10+)
+function! s:WinMoveInto(dir) abort
+  let target = win_getid(winnr(a:dir))
+  if target == win_getid()
+    execute 'wincmd' toupper(a:dir)
+  else
+    call nvim_win_set_config(0, {'win': target, 'split': a:dir =~# '[hl]' ? 'below' : 'right'})
+  endif
+endfunction
+if has('nvim')
+  nnoremap <silent> <C-w>mh <Cmd>call <SID>WinMoveInto('h')<CR>
+  nnoremap <silent> <C-w>mj <Cmd>call <SID>WinMoveInto('j')<CR>
+  nnoremap <silent> <C-w>mk <Cmd>call <SID>WinMoveInto('k')<CR>
+  nnoremap <silent> <C-w>ml <Cmd>call <SID>WinMoveInto('l')<CR>
+endif
 
 tnoremap <Esc> <C-\><C-n>
 " fzf runs in a terminal buffer and needs its own Esc to close
