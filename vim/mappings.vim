@@ -64,11 +64,19 @@ if has('nvim')
   nnoremap <silent> <C-w>ml <Cmd>call <SID>WinMoveInto('l')<CR>
 endif
 
-tnoremap <Esc> <C-\><C-n>
-" fzf runs in a terminal buffer and needs its own Esc to close
+" Esc Esc leaves terminal mode, a single Esc goes to the program (e.g. claude) after timeoutlen
+" VimR drops modifiers on Esc, so a Shift/Ctrl-Esc variant can't work
+tnoremap <Esc><Esc> <C-\><C-n>
+" so in terminal mode that wait is short; timeoutlen is global, hence set on enter and reset to default on leave
+augroup term_timeoutlen
+  autocmd!
+  autocmd TermEnter * set timeoutlen=300
+  autocmd TermLeave * set timeoutlen&
+augroup END
+" fzf runs in a terminal buffer: its Esc closes it at once, without waiting for a second Esc
 augroup fzf_esc
   autocmd!
-  autocmd FileType fzf tnoremap <buffer> <Esc> <Esc>
+  autocmd FileType fzf tnoremap <buffer> <nowait> <Esc> <Esc>
   autocmd FileType fzf call s:FzfMouse()
 augroup END
 " mouse=r (set.vim) keeps terminal text selection while editing; inside fzf the mouse is on: click moves, double-click opens
