@@ -167,16 +167,43 @@ nnoremap <silent> <Leader>R :call <SID>FzfResume()<CR>
 nnoremap <silent> <Leader>p :call <SID>FzfUp(0, getcwd(), '')<CR>
 nnoremap <silent> <Leader>r :Buffers<CR>
 " Space q — close the buffer but keep its window and splits: show the previous buffer, then delete this one (by number, so a lone buffer works too)
-nnoremap <silent> <Leader>q :exe 'bp <Bar> bd' bufnr('%')<CR>
+" a tmux terminal (below) also ends its tmux session; closing it any other way (:bd!, quitting) only detaches
+nnoremap <silent> <Leader>q :call <SID>BufClose()<CR>
+function! s:BufClose() abort
+  let b = bufnr('%')
+  if !empty(getbufvar(b, 'tmux_id')) | call system(s:tmux + ['kill-session', '-t', '=' . getbufvar(b, 'tmux_id')]) | endif
+  exe 'bp | bd' . (getbufvar(b, '&buftype') ==# 'terminal' ? '!' : '') b
+endfunction
 " :Terminal [name] — terminal in this window, named so airline shows it (it hides unnamed term:// buffers)
-" :TerminalClaude (:Claude) — the same with claude running in it; a taken name gets the buffer number
+" :TerminalClaude (:Claude) — the same with claude running in it; a taken name gets a number
 " New... — the same in a new window; split, not :new, which would leave an empty [No Name] buffer behind
+" They run in tmux (own server, tmux-vimr.conf), so quitting VimR only detaches them and what runs inside keeps going.
+" The buffer is named <cwd>/tmux:<name>, which the project saves; opening that name reattaches to tmux session <dir>/<name>, else starts it.
+" Full path: a project restores windows before their :lcd, so a cwd taken at load time would point at another session
+let s:tmux = ['tmux', '-L', 'vimr', '-f', expand('<sfile>:p:h') . '/tmux-vimr.conf']
 function! s:Terminal(new, cmd, name) abort
+  let base = getcwd() . '/tmux:' . a:name
+  let name = base | let n = 1
+  while bufexists(name) | let n += 1 | let name = base . n | endwhile
   if a:new | split | endif
-  exe 'terminal' a:cmd
-  exe 'file' fnameescape(bufexists(a:name) ? a:name . bufnr() : a:name)
+  let s:cmd = a:cmd
+  exe 'edit' fnameescape(name)
+  let s:cmd = ''
   startinsert
 endfunction
+function! s:TerminalOpen() abort
+  let name = fnamemodify(expand('<afile>'), ':p')
+  let dir = fnamemodify(name, ':h')
+  " tmux turns . and : in session names into _, and they'd break -t targets
+  let b:tmux_id = substitute(dir . '/' . fnamemodify(name, ':t')[5:], '[.:]', '_', 'g')
+  call jobstart(s:tmux + ['new-session', '-A', '-s', b:tmux_id, '-c', dir] + (empty(get(s:, 'cmd')) ? [] : [s:cmd]), {'term': v:true})
+  " jobstart renamed the buffer to term://...: back to its own full name, so it can't clash with another buffer
+  exe 'keepalt file' fnameescape(name)
+endfunction
+augroup tmux_terminal
+  autocmd!
+  autocmd BufReadCmd tmux:* call s:TerminalOpen()
+augroup END
 command! -nargs=? Terminal call s:Terminal(0, '', empty(<q-args>) ? 'term' : <q-args>)
 command! -nargs=? NewTerminal call s:Terminal(1, '', empty(<q-args>) ? 'term' : <q-args>)
 command! TerminalClaude call s:Terminal(0, 'claude', 'claude')
