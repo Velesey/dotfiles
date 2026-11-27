@@ -52,7 +52,13 @@ tnoremap <Esc> <C-\><C-n>
 augroup fzf_esc
   autocmd!
   autocmd FileType fzf tnoremap <buffer> <Esc> <Esc>
+  autocmd FileType fzf call s:FzfMouse()
 augroup END
+" mouse=r (set.vim) keeps terminal text selection while editing; inside fzf the mouse is on: click moves, double-click opens
+function! s:FzfMouse() abort
+  if &mouse !=# 'a' | let s:mouse = &mouse | set mouse=a | endif
+  autocmd BufLeave <buffer> ++once if exists('s:mouse') | let &mouse = s:mouse | unlet s:mouse | endif
+endfunction
 
 " markdown table ------------------
 noremap zn f\|
@@ -104,11 +110,13 @@ map <F3> :setlocal spell! spelllang=ru_yo,en_us<CR>
 
 " fzf ---------------------
 " Space p — files, Space f — rg. In the popup Ctrl-O goes one directory up, query kept.
+" Tab / Shift-Tab mark lines, Alt-A all, Alt-D none (same as fzf.vim :Rg), Ctrl-A all / none; Enter with several marked sends them to quickfix
 let s:fzf_up = 'ctrl-o'
 function! s:FzfUp(rg, dir, query) abort
   let dir = fnamemodify(a:dir, ':p')
   let spec = {'dir': dir, 'sink*': function('s:FzfUpSink', [a:rg, dir]),
-        \ 'options': ['--print-query', '--expect', s:fzf_up . ',ctrl-t,ctrl-x,ctrl-v',
+        \ 'options': ['--multi', '--bind', 'alt-a:select-all,alt-d:deselect-all,ctrl-a:toggle-all',
+        \             '--print-query', '--expect', s:fzf_up . ',ctrl-t,ctrl-x,ctrl-v,esc',
         \             '--query', a:query, '--prompt', fnamemodify(dir, ':~')]}
   if a:rg
     let spec.source = 'rg --column --line-number --no-heading --color=always --smart-case -- ""'
@@ -118,6 +126,9 @@ function! s:FzfUp(rg, dir, query) abort
 endfunction
 function! s:FzfUpSink(rg, dir, lines) abort
   let [query, key] = a:lines[:1]
+  " for Space R; Esc is in --expect only so that closing still lands here and is remembered
+  let s:fzf_last = [a:rg, a:dir, query]
+  if key ==# 'esc' | return | endif
   if key ==# s:fzf_up
     " fzf lcd's this window to the popup dir before the sink and would restore it in the next popup instead
     if exists('w:fzf_pushd') | execute w:fzf_pushd.command fnameescape(w:fzf_pushd.origin) | unlet w:fzf_pushd | endif
@@ -125,10 +136,25 @@ function! s:FzfUpSink(rg, dir, lines) abort
     return s:FzfUp(a:rg, fnamemodify(a:dir, ':h:h'), query)
   endif
   if len(a:lines) < 3 | return | endif
+  if len(a:lines) > 3
+    call setqflist(map(a:lines[2:], {_, l -> s:FzfUpQfItem(a:rg, a:dir, l)}))
+    copen
+    return
+  endif
   let [file, lnum, col] = a:rg ? split(a:lines[2], ':')[:2] : [a:lines[2], 0, 0]
   execute get({'ctrl-t': 'tabedit', 'ctrl-x': 'split', 'ctrl-v': 'vsplit'}, key, 'edit') fnameescape(a:dir . file)
   if lnum | call cursor(lnum, col) | endif
 endfunction
+function! s:FzfUpQfItem(rg, dir, line) abort
+  if !a:rg | return {'filename': a:dir . a:line} | endif
+  let m = matchlist(a:line, '^\(.\{-}\):\(\d\+\):\(\d\+\):\(.*\)')
+  return {'filename': a:dir . m[1], 'lnum': m[2], 'col': m[3], 'text': m[4]}
+endfunction
+" Space R — reopen the last Space p / Space f in the same dir with the same query
+function! s:FzfResume() abort
+  call call('s:FzfUp', get(s:, 'fzf_last', [0, getcwd(), '']))
+endfunction
+nnoremap <silent> <Leader>R :call <SID>FzfResume()<CR>
 nnoremap <silent> <Leader>p :call <SID>FzfUp(0, getcwd(), '')<CR>
 nnoremap <silent> <Leader>f :call <SID>FzfUp(1, getcwd(), '')<CR>
 " Space o — file structure like Rider, in source order: LSP symbols in Neovim (roslyn), else ctags (:BTags)
