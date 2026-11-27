@@ -47,6 +47,11 @@ Plug 'rcarriga/nvim-notify'
 Plug 'folke/noice.nvim'
 " parsers noice highlights the cmdline with: :TSInstall regex bash (needs brew install tree-sitter-cli)
 Plug 'nvim-treesitter/nvim-treesitter', { 'branch': 'main', 'do': ':TSUpdate' }
+" treesitter for C#, TS, Rust (setup in the lua block below); their parsers: :TSInstall c_sharp typescript tsx rust
+" sticky header with the current function/class while scrolling, like VS Code's Sticky Scroll
+Plug 'nvim-treesitter/nvim-treesitter-context'
+" af/if function, aC/iC class, aa/ia argument, ]f/[f next/previous function
+Plug 'nvim-treesitter/nvim-treesitter-textobjects', { 'branch': 'main' }
 
 "json
 Plug 'elzr/vim-json'
@@ -130,6 +135,32 @@ pcall(function() require('roslyn').setup() end)
 -- command_palette: ':' and its completion menu float at the top center, like VS Code
 -- lsp.progress off: a server here sends $/progress without a token and noice's handler crashes on it (progress.lua:20)
 pcall(function() require('noice').setup({ presets = { command_palette = true }, lsp = { progress = { enabled = false } } }) end)
+-- treesitter for C#, TS, Rust: highlight, folds, textobjects. Files over 1 MB stay on polyglot's regex syntax: parsing them lags
+local function ts_big(buf) return vim.fn.getfsize(vim.api.nvim_buf_get_name(buf)) > 1024 * 1024 end
+vim.api.nvim_create_autocmd('FileType', {
+  group = vim.api.nvim_create_augroup('ts_langs', {}),
+  pattern = { 'cs', 'typescript', 'typescriptreact', 'rust' },
+  callback = function(ev)
+    if ts_big(ev.buf) or not pcall(vim.treesitter.start, ev.buf) then return end
+    -- folds by code structure (zc/zo/za); foldlevel 99 opens files unfolded
+    vim.wo[0][0].foldmethod = 'expr'
+    vim.wo[0][0].foldexpr = 'v:lua.vim.treesitter.foldexpr()'
+    vim.wo[0][0].foldlevel = 99
+    local function sel(lhs, capture)
+      vim.keymap.set({ 'x', 'o' }, lhs, function() require('nvim-treesitter-textobjects.select').select_textobject(capture, 'textobjects') end, { buffer = ev.buf })
+    end
+    sel('af', '@function.outer'); sel('if', '@function.inner')
+    sel('aC', '@class.outer'); sel('iC', '@class.inner') -- ac/ic are gitgutter's hunk objects
+    sel('aa', '@parameter.outer'); sel('ia', '@parameter.inner') -- over argtextobj's here: it doesn't see generics or nested calls
+    local move = function(fn) return function() require('nvim-treesitter-textobjects.move')[fn]('@function.outer', 'textobjects') end end
+    vim.keymap.set({ 'n', 'x', 'o' }, ']f', move('goto_next_start'), { buffer = ev.buf })
+    vim.keymap.set({ 'n', 'x', 'o' }, '[f', move('goto_previous_start'), { buffer = ev.buf })
+  end,
+})
+-- lookahead: daf before a function jumps forward to it, like targets.vim
+pcall(function() require('nvim-treesitter-textobjects').setup({ select = { lookahead = true } }) end)
+-- max_lines 5 like VS Code's Sticky Scroll
+pcall(function() require('treesitter-context').setup({ max_lines = 5, on_attach = function(buf) return not ts_big(buf) end }) end)
 -- vim.ui.select (Space m menu, code actions, Roslyn .sln) as an fzf quick pick: the default inputlist under noice
 -- doesn't echo the typed number and needs Enter. shortcut: Esc never calls on_choice(nil), fine for these callers, add it if a plugin waits on cancel
 vim.ui.select = function(items, opts, on_choice)
