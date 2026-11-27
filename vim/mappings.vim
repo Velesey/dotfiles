@@ -156,6 +156,12 @@ function! s:FzfResume() abort
 endfunction
 nnoremap <silent> <Leader>R :call <SID>FzfResume()<CR>
 nnoremap <silent> <Leader>p :call <SID>FzfUp(0, getcwd(), '')<CR>
+nnoremap <silent> <Leader>r :Buffers<CR>
+" Space q — close the buffer but keep its window and splits: show the previous buffer, then delete this one (by number, so a lone buffer works too)
+nnoremap <silent> <Leader>q :exe 'bp <Bar> bd' bufnr('%')<CR>
+" :T name — terminal in this window, named so airline shows it (it hides unnamed term:// buffers); no name gives term<bufnr>
+" exe: a bare :terminal would take the rest of the line, '| exe ...' included, as its shell command
+command! -nargs=? T exe 'terminal' | exe 'file' fnameescape(empty(<q-args>) ? 'term' . bufnr() : <q-args>)
 nnoremap <silent> <Leader>f :call <SID>FzfUp(1, getcwd(), '')<CR>
 " Space o — file structure like Rider, in source order: LSP symbols in Neovim (roslyn), else ctags (:BTags)
 if has('nvim')
