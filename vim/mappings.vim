@@ -245,7 +245,7 @@ function! s:ProjectOpen(name) abort
     if c == 1 | call jobstart(['vimr', '--nvim', '-c', 'call startify#session_load(0, ' . string(a:name) . ')']) | endif
     if c != 2 | return | endif
   endif
-  call s:ProjectAskSave()
+  call s:ProjectAskSave(1)
   call startify#session_load(0, a:name)
 endfunction
 " VimR titles windows 'project — file' (titlestring in vimrc.vim) and lists them in its Window menu; click the matching item
@@ -264,16 +264,17 @@ function! s:ProjectFocus(name) abort
   if v:shell_error | echohl ErrorMsg | echom 'Window switch failed (Accessibility for VimR?): ' . out | echohl None | endif
   return out ==# '1'
 endfunction
-" open project: ask before saving its files/windows, on vim exit and on switching
-function! s:ProjectAskSave() abort
+" open project: save its files/windows, asking first when ask is set (on switching, and on vim exit outside VimR)
+function! s:ProjectAskSave(ask) abort
   let cur = resolve(v:this_session)
-  if filereadable(cur) && confirm('Save project "' . fnamemodify(cur, ':t') . '"?', "&Yes\n&No", 1) == 1
+  if filereadable(cur) && (!a:ask || confirm('Save project "' . fnamemodify(cur, ':t') . '"?', "&Yes\n&No", 1) == 1)
     call startify#session_write(fnameescape(cur))
   endif
 endfunction
 augroup project_save
   autocmd!
-  autocmd VimLeavePre * call s:ProjectAskSave()
+  " VimR quits with :qa! and doesn't wait for an answer (Cmd-Q), so there it saves without asking
+  autocmd VimLeavePre * call s:ProjectAskSave(!get(g:, 'gui_vimr'))
 augroup END
 nnoremap <silent> <Leader>P :call ProjectPick()<CR>
 " /fzf ---------------------
