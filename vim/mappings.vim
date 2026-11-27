@@ -168,9 +168,20 @@ nnoremap <silent> <Leader>p :call <SID>FzfUp(0, getcwd(), '')<CR>
 nnoremap <silent> <Leader>r :Buffers<CR>
 " Space q — close the buffer but keep its window and splits: show the previous buffer, then delete this one (by number, so a lone buffer works too)
 nnoremap <silent> <Leader>q :exe 'bp <Bar> bd' bufnr('%')<CR>
-" :T name — terminal in this window, named so airline shows it (it hides unnamed term:// buffers); no name gives term<bufnr>
-" exe: a bare :terminal would take the rest of the line, '| exe ...' included, as its shell command
-command! -nargs=? T exe 'terminal' | exe 'file' fnameescape(empty(<q-args>) ? 'term' . bufnr() : <q-args>)
+" :Terminal [name] — terminal in this window, named so airline shows it (it hides unnamed term:// buffers)
+" :TerminalClaude (:Claude) — the same with claude running in it; a taken name gets the buffer number
+" New... — the same in a new window; split, not :new, which would leave an empty [No Name] buffer behind
+function! s:Terminal(new, cmd, name) abort
+  if a:new | split | endif
+  exe 'terminal' a:cmd
+  exe 'file' fnameescape(bufexists(a:name) ? a:name . bufnr() : a:name)
+  startinsert
+endfunction
+command! -nargs=? Terminal call s:Terminal(0, '', empty(<q-args>) ? 'term' : <q-args>)
+command! -nargs=? NewTerminal call s:Terminal(1, '', empty(<q-args>) ? 'term' : <q-args>)
+command! TerminalClaude call s:Terminal(0, 'claude', 'claude')
+command! Claude TerminalClaude
+command! NewTerminalClaude call s:Terminal(1, 'claude', 'claude')
 nnoremap <silent> <Leader>f :call <SID>FzfUp(1, getcwd(), '')<CR>
 " Space o — file structure like Rider, in source order: LSP symbols in Neovim (roslyn), else ctags (:BTags)
 if has('nvim')
