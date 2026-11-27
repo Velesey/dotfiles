@@ -280,9 +280,14 @@ local ok, diffview = pcall(require, 'diffview')
 if ok then
   local q = { { 'n', 'q', '<Cmd>DiffviewClose<CR>', { desc = 'Close diffview' } } }
   diffview.setup({
-    use_icons = false, -- nvim-web-devicons isn't installed
+    use_icons = pcall(require, 'nvim-web-devicons'), -- diffview errors on icons without it
     keymaps = { view = q, file_panel = q, file_history_panel = q },
   })
+  -- desert paints filler lines (DiffDelete) bright purple: faint gray dashes in diffview instead.
+  -- Not DiffDelete itself: gitgutter derives its sign colors from it. :colorscheme clears it, so reapply
+  local function dim_filler() vim.api.nvim_set_hl(0, 'DiffviewDiffDelete', { fg = '#4e4e4e', ctermfg = 239 }) end
+  dim_filler()
+  vim.api.nvim_create_autocmd('ColorScheme', { callback = dim_filler })
 end
 
 -- GitLab MR review, plugin's default keys: glc choose MR, glS review current branch, gld discussions,

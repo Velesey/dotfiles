@@ -52,6 +52,8 @@ Plug 'nvim-treesitter/nvim-treesitter', { 'branch': 'main', 'do': ':TSUpdate' }
 Plug 'nvim-treesitter/nvim-treesitter-context'
 " af/if function, aC/iC class, aa/ia argument, ]f/[f next/previous function
 Plug 'nvim-treesitter/nvim-treesitter-textobjects', { 'branch': 'main' }
+" file icons for diffview and gitlab.nvim, need a Nerd Font (MesloLGS NF in VimR and Terminal)
+Plug 'nvim-tree/nvim-web-devicons'
 
 "json
 Plug 'elzr/vim-json'
