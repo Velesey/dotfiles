@@ -9,6 +9,14 @@ set number
 syntax on 
 
 let g:airline#extensions#tabline#enabled = 1
+" open project (startify session) on the right of the top tabline; airline doesn't escape %, so %{} re-evaluates on every redraw
+function! ProjectLabel(none) abort
+  return filereadable(v:this_session) ? fnamemodify(resolve(v:this_session), ':t') : a:none
+endfunction
+" %@ProjectPick@...%X: clicking the name opens the project picker, like Space P (mappings.vim)
+let g:airline#extensions#tabline#buffers_label = '%@ProjectPick@%{ProjectLabel("buffers")}%X'
+let g:airline#extensions#tabline#tabs_label = '%@ProjectPick@%{ProjectLabel("tabs")}%X'
+" VimR shows this tabline only with its own tab bar off (Preferences, uses-custom-tab = 0)
 
 set showcmd
 

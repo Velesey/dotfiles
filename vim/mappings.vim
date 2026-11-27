@@ -194,10 +194,10 @@ function! s:FileStructureSink(line) abort
 endfunction
 nnoremap <silent> <Leader>o :call <SID>FileStructure()<CR>
 nmap <Leader><Leader> :Commands<CR>
-" Space P — open a saved project (startify session: cwd + open files); :ProjectSave [name] saves it, default name is the cwd folder
-command! -nargs=? -complete=customlist,startify#session_list ProjectSave call mkdir(startify#get_session_path(), 'p') | execute 'SSave!' (empty(<q-args>) ? fnamemodify(getcwd(), ':t') : <q-args>)
+" Space P — open a saved project (startify session: cwd + open files); :ProjectSave [name] saves it, default is the open project, else the cwd folder
+command! -nargs=? -complete=customlist,startify#session_list ProjectSave call mkdir(startify#get_session_path(), 'p') | execute 'SSave!' (!empty(<q-args>) ? <q-args> : filereadable(v:this_session) ? fnamemodify(resolve(v:this_session), ':t') : fnamemodify(getcwd(), ':t')) | redrawtabline
 " :ProjectDelete[!] [name] — default is the open project, ! skips the confirm
-command! -nargs=? -bang -complete=customlist,startify#session_list ProjectDelete SDelete<bang> <args>
+command! -nargs=? -bang -complete=customlist,startify#session_list ProjectDelete SDelete<bang> <args> | redrawtabline
 " :ProjectRename new name — renames the open project
 function! s:ProjectRename(name) abort
   let old = resolve(v:this_session) " resolve: loaded via __LAST__ symlink
@@ -206,13 +206,26 @@ function! s:ProjectRename(name) abort
   " save under the new name instead of rename(): SSave also re-points startify's __LAST__ link
   execute 'SSave!' a:name
   call delete(old)
+  redrawtabline " project name on top (ProjectLabel in vimrc.vim)
 endfunction
 command! -nargs=1 ProjectRename call s:ProjectRename(<q-args>)
-function! s:ProjectPick() abort
+" global and with ...: it is also the click handler of the project name in the tabline (vimrc.vim), which passes 4 args
+function! ProjectPick(...) abort
+  " from a click (runs on press): swallow its release first, landing outside the popup it takes fzf out of terminal mode
+  if a:0
+    for _ in range(50)
+      if getchar(1) is 0 | sleep 10m | continue | endif
+      let c = getchar()
+      if c isnot# "\<LeftRelease>" | call feedkeys(type(c) == v:t_number ? nr2char(c) : c) | endif
+      break
+    endfor
+  endif
   " startify closes every buffer with %bdelete! on load, which drops unsaved edits
-  let modified = map(getbufinfo({'bufmodified': 1}), 'empty(v:val.name) ? "[No Name]" : fnamemodify(v:val.name, ":~:.")')
+  " only real file buffers: NERDTree and other nofile/terminal buffers get 'modified' without holding edits
+  let modified = filter(getbufinfo({'bufmodified': 1}), 'empty(getbufvar(v:val.bufnr, "&buftype"))')
+  call map(modified, 'empty(v:val.name) ? "[No Name]" : fnamemodify(v:val.name, ":~:.")')
   if !empty(modified)
-    echohl WarningMsg | echo 'Save first: ' . join(modified, ', ') | echohl None
+    echohl WarningMsg | echom 'Save first: ' . join(modified, ', ') | echohl None
     return
   endif
   call fzf#run(fzf#wrap({'source': startify#session_list(''), 'sink': function('s:ProjectOpen'), 'options': ['--prompt', 'Projects> ']}))
@@ -232,7 +245,7 @@ augroup project_save
   autocmd!
   autocmd VimLeavePre * call s:ProjectAskSave()
 augroup END
-nnoremap <silent> <Leader>P :call <SID>ProjectPick()<CR>
+nnoremap <silent> <Leader>P :call ProjectPick()<CR>
 " /fzf ---------------------
 
 " change line with template
