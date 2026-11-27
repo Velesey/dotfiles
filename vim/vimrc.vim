@@ -130,7 +130,8 @@ Plug 'machakann/vim-highlightedyank'
 call plug#end()
 
 if has('nvim')
-    set completeopt=menuone,noselect,popup
+    " noinsert: first item is pre-selected (not typed in), so Enter accepts it without Ctrl-n
+    set completeopt=menuone,noinsert,popup
 lua << EOF
 -- roslyn.nvim only calls vim.lsp.enable() from setup()
 pcall(function() require('roslyn').setup() end)
