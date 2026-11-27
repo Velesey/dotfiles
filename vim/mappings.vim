@@ -35,13 +35,13 @@ map <Leader>ie <Plug>CamelCaseMotion_ie
 map <leader>a ggVG
 map <leader>ф ggVG
 
-nmap <leader>c "*yy 
-vmap <leader>c "*y 
-nmap <leader>с "*yy  
-vmap <leader>с "*y 
- 
-map <leader>v "*p 
-map <leader>м "*p 
+nmap <leader>c "*yy
+vmap <leader>c "*y
+nmap <leader>с "*yy
+vmap <leader>с "*y
+
+map <leader>v "*p
+map <leader>м "*p
 " /windows-style ------------------
 
 map gn :bn<cr>
