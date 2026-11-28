@@ -44,8 +44,6 @@ nmap <C-e> :NERDTreeToggle<CR>
 Desc n <C-e> Дерево файлов
 nmap <C-e><C-e> :NERDTreeFind<CR>
 Desc n <C-e><C-e> Текущий файл в дереве
-nmap <F8> :TagbarToggle<CR>
-Desc n <F8> Структура файла (Tagbar)
 
 " easymotion ------------------
 let g:EasyMotion_do_mapping = 0 " Disable default mappings
@@ -99,6 +97,58 @@ Desc x <leader>c Копировать в системный буфер
 map <leader>v "*p
 Desc nxo <leader>v Вставить из системного буфера
 " /windows-style ------------------
+
+" copy / cut / delete ---------------------
+" d c s (D C S) only delete: the last yank survives them. x cuts (x{motion}, xx line, X to end of line, visual x)
+nnoremap d "_d
+Desc n d Удалить (без копирования)
+xnoremap d "_d
+Desc x d Удалить (без копирования)
+nnoremap D "_D
+Desc n D Удалить до конца строки
+nnoremap c "_c
+Desc n c Заменить (без копирования)
+xnoremap c "_c
+Desc x c Заменить (без копирования)
+nnoremap C "_C
+Desc n C Заменить до конца строки
+nnoremap s "_s
+Desc n s Заменить символ
+xnoremap s "_s
+Desc x s Заменить выделение
+nnoremap S "_S
+Desc n S Заменить строку
+nnoremap x d
+Desc n x Вырезать
+xnoremap x d
+Desc x x Вырезать
+nnoremap xx dd
+Desc n xx Вырезать строку
+nnoremap X D
+Desc n X Вырезать до конца строки
+if has('nvim')
+lua << EOF
+-- yank history (yanky): p then Ctrl-p/Ctrl-n swaps the pasted text for an older/newer yank; Space y picks one in fzf
+local ok_y, yanky = pcall(require, 'yanky')
+if ok_y then
+  yanky.setup({}) -- it also flashes yanks and pastes (Vim, without yanky, flashes yanks with hlyank: vimrc.vim)
+  vim.keymap.set('n', 'p', '<Plug>(YankyPutAfter)', { desc = 'Вставить после' })
+  vim.keymap.set('n', 'P', '<Plug>(YankyPutBefore)', { desc = 'Вставить перед' })
+  -- visual p as P: the replaced text doesn't take the register
+  vim.keymap.set('x', 'p', '<Plug>(YankyPutBefore)', { desc = 'Заменить выделение' })
+  vim.keymap.set('x', 'P', '<Plug>(YankyPutBefore)', { desc = 'Заменить выделение' })
+  vim.keymap.set({ 'n', 'x' }, 'gp', '<Plug>(YankyGPutAfter)', { desc = 'Вставить после, курсор за ней' })
+  vim.keymap.set({ 'n', 'x' }, 'gP', '<Plug>(YankyGPutBefore)', { desc = 'Вставить перед, курсор за ней' })
+  vim.keymap.set('n', '<C-p>', '<Plug>(YankyPreviousEntry)', { desc = 'Вставка: старее из истории' })
+  -- Ctrl-n starts multi-cursors (g:multi_cursor_start_word_key below); right after p it cycles the history instead
+  vim.keymap.set('n', '<C-n>', function() return yanky.can_cycle() and '<Plug>(YankyNextEntry)' or '<Plug>(mc-word)' end,
+    { expr = true, remap = true, desc = 'Мультикурсор / вставка: новее из истории' })
+  vim.keymap.set('x', '<C-n>', '<Plug>(mc-word)', { desc = 'Мультикурсор' })
+  vim.keymap.set('n', '<Leader>y', '<Cmd>YankyRingHistory<CR>', { desc = 'История копирования' })
+end
+EOF
+endif
+" /copy / cut / delete ---------------------
 
 map gn :bn<cr>
 Desc nxo gn Следующий буфер
@@ -190,7 +240,8 @@ Desc nxo <C-f> Выровнять таблицу по |
 
 " vim-multiple-cursors ---------------------
 let g:multi_cursor_use_default_mapping=0
-let g:multi_cursor_start_word_key      = '<C-N>'
+" Neovim: Ctrl-N is mapped to this <Plug> in copy / cut / delete (it also cycles yank history there)
+let g:multi_cursor_start_word_key      = has('nvim') && luaeval("pcall(require, 'yanky')") ? '<Plug>(mc-word)' : '<C-N>'
 let g:multi_cursor_select_all_word_key = '<A-n>'
 let g:multi_cursor_start_key           = 'g<C-N>'
 let g:multi_cursor_select_all_key      = 'g<A-n>'
@@ -533,6 +584,10 @@ lua << EOF
 vim.keymap.set('i', '<Tab>', function()
   if not vim.lsp.inline_completion.get() then return '<Tab>' end
 end, { expr = true, desc = 'Принять подсказку Copilot' })
+-- F8 — next error (LSP diagnostics) with its message, like VS Code; after the last one wraps to the first
+vim.keymap.set('n', '<F8>', function()
+  vim.diagnostic.jump({ count = 1, severity = vim.diagnostic.severity.ERROR, float = true })
+end, { desc = 'Следующая ошибка' })
 -- usages in fzf.vim with preview, Enter jumps to the selected one
 local function usages()
   vim.lsp.buf.references(nil, { on_list = function(t)

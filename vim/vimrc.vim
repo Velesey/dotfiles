@@ -61,7 +61,7 @@ Plug 'Mofiqul/vscode.nvim'
 "surround 
 Plug 'tpope/vim-surround'
 "Plug 'jiangmiao/auto-pairs'
-Plug 'tpope/vim-commentary'
+" gc comments: built in (below plug#end)
 
 "git
 Plug 'tpope/vim-fugitive'
@@ -84,14 +84,7 @@ Plug 'nvim-treesitter/nvim-treesitter-textobjects', { 'branch': 'main' }
 " file icons for diffview and gitlab.nvim, need a Nerd Font (MesloLGS NF in VimR and Terminal)
 Plug 'nvim-tree/nvim-web-devicons'
 
-"json
-Plug 'elzr/vim-json'
-
-"log
-Plug 'mtdl9/vim-log-highlighting'
-
 "search
-Plug 'majutsushi/tagbar'
 "Plug 'kien/ctrlp.vim'
 Plug 'junegunn/fzf', { 'do': { -> fzf#install() } }
 Plug 'junegunn/fzf.vim'
@@ -101,10 +94,9 @@ Plug 'bkad/camelcasemotion'
 Plug 'matze/vim-move'
 Plug 'easymotion/vim-easymotion'
 
-"syntax
+"syntax: json, log, Dockerfile, liquid, markdown... (polyglot has them all, so no separate plugins for them)
 Plug 'sheerun/vim-polyglot'
 "Plug 'vim-syntastic/syntastic'
-Plug 'ekalinin/Dockerfile.vim'
 
 "C#
 Plug 'seblyng/roslyn.nvim'
@@ -130,10 +122,7 @@ Plug 'terryma/vim-multiple-cursors'
 Plug 'godlygeek/tabular'
 
 "Markdown
-Plug 'tpope/vim-markdown'
-Plug 'iamcco/markdown-preview.nvim', { 'do': { -> mkdp#util#install() } }
 Plug 'dhruvasagar/vim-table-mode'
-Plug 'tpope/vim-liquid'
 
 " Recover
 Plug 'chrisbra/Recover.vim'
@@ -144,8 +133,8 @@ if has('win32')
     Plug 'lyokha/vim-xkbswitch'
 endif
 
-"paste
-Plug 'vim-scripts/ReplaceWithRegister'
+"paste: yank history, nvim only (Lua; setup and keys in mappings.vim)
+Plug 'gbprod/yanky.nvim'
 
 "code objects
 Plug 'vim-scripts/argtextobj.vim'
@@ -165,10 +154,15 @@ function! s:SessionCloseTree() abort
 endfunction
 let g:startify_session_before_save = ['call ' . expand('<SID>') . 'SessionCloseTree()']
 
-" selection
-Plug 'machakann/vim-highlightedyank'
-
 call plug#end()
+
+" built in instead of vim-commentary: gc comments (Neovim has it, Vim in its comment package); instead of
+" vim-highlightedyank: a yank flashes, in Neovim by yanky.nvim (mappings.vim), in Vim by its hlyank package
+if !has('nvim')
+  silent! packadd! comment
+  silent! packadd! hlyank
+  let g:hlyank_duration = 1000
+endif
 
 if has('nvim')
     " noinsert: first item is pre-selected (not typed in), so Enter accepts it without Ctrl-n
