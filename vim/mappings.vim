@@ -460,6 +460,8 @@ end
 local ok_gl, gitlab = pcall(require, 'gitlab')
 if ok_gl then
   gitlab.setup({
+    -- on the MR's branch with a clean tree the diff's right side is the real file: LSP, gd and edits work in the review
+    reviewer_settings = { diffview = { imply_local = true } },
     -- token from glab's login for the origin host, so no token lives in dotfiles or env
     auth_provider = function()
       local remote = vim.trim(vim.fn.system({ 'git', 'remote', 'get-url', 'origin' }))
@@ -481,6 +483,41 @@ if ok_gl then
       vim.api.nvim_create_autocmd({ 'VimEnter', 'ColorScheme' }, { callback = function() pcall(au.callback) end })
     end
   end
+  -- :MR — pick an open MR, then in the background: stash tracked changes (Unity keeps touching .meta), fetch, check out
+  -- its branch at origin's tip, open the review. glc does the same but blocks VimR for the whole checkout.
+  -- A stale local branch is moved to origin's tip before the checkout (fetch b:b, fast-forward only), so files are
+  -- rewritten once, not checked out old and then fast-forwarded. Back: :Git checkout - | Git stash pop
+  local mr_checkout = [[
+    set -e
+    if [ -n "$(git status --short --untracked-files=no)" ]; then git stash push -q -m 'before MR review'; echo stashed; fi
+    git fetch -q origin
+    if [ "$(git branch --show-current)" = "$1" ]; then git merge -q --ff-only '@{u}' || true
+    else
+      if git show-ref -q --verify "refs/heads/$1"; then git fetch -q origin "$1:$1" || true; fi
+      git checkout -q "$1"
+    fi
+  ]]
+  local function notify_err(msg) vim.notify(msg, vim.log.levels.ERROR) end
+  vim.api.nvim_create_user_command('MR', function()
+    vim.system({ 'glab', 'mr', 'list', '-F', 'json', '--per-page', '100' }, { text = true }, vim.schedule_wrap(function(list)
+      if list.code ~= 0 then return notify_err('glab mr list: ' .. list.stderr) end
+      vim.ui.select(vim.json.decode(list.stdout), { prompt = 'MR', format_item = function(m)
+        return ('!%d %s [%s -> %s] (%s)'):format(m.iid, m.title, m.source_branch, m.target_branch, m.author.name)
+      end }, function(mr)
+        if not mr then return end
+        if require('gitlab.reviewer').is_open then require('gitlab.reviewer').close() end
+        vim.notify('MR !' .. mr.iid .. ': switching to ' .. mr.source_branch .. '...')
+        vim.system({ 'sh', '-c', mr_checkout, 'sh', mr.source_branch }, { text = true }, vim.schedule_wrap(function(r)
+          if r.code ~= 0 then return notify_err('MR checkout: ' .. r.stderr) end
+          if r.stdout:find('stashed') then vim.notify('Local changes stashed ("before MR review")') end
+          -- what glc does after its checkout; a running server still holds the previous branch's MR
+          local state = require('gitlab.state')
+          state.chosen_mr_iid = mr.iid
+          if state.go_server_running then require('gitlab.server').restart(gitlab.review) else gitlab.review() end
+        end))
+      end)
+    end))
+  end, {})
 end
 EOF
 nnoremap <leader>gd <Cmd>DiffviewOpen<CR>
