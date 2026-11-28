@@ -273,31 +273,53 @@ endfunction
 " :Terminal [name] — terminal in this window, named so airline shows it (it hides unnamed term:// buffers)
 " :TerminalClaude (:Claude) — the same with claude running in it; a taken name gets a number
 " New... — the same in a new window; split, not :new, which would leave an empty [No Name] buffer behind
-" They run in tmux (own server, tmux-vimr.conf), so quitting VimR only detaches them and what runs inside keeps going.
-" The buffer is named <cwd>/tmux:<name>, which the project saves; opening that name reattaches to tmux session <dir>/<name>, else starts it.
+" In a project (Space P) they run in tmux (own server, tmux-vimr.conf), so quitting VimR only detaches them and what
+" runs inside keeps going. The buffer is named <cwd>/tmux:<name>, which the project saves; opening that name reattaches
+" to tmux session <dir>/<name>, else starts it.
+" Outside a project a plain terminal, <cwd>/term:<name>, which ends with VimR: nothing reopens it, and a claude kept in
+" tmux would come back unconnected (TerminalOpen). Saved into a project (:ProjectSave), it reopens in tmux
 " Full path: a project restores windows before their :lcd, so a cwd taken at load time would point at another session
 let s:tmux = ['tmux', '-L', 'vimr', '-f', expand('<sfile>:p:h') . '/tmux-vimr.conf']
 function! s:Terminal(new, cmd, name) abort
-  let base = getcwd() . '/tmux:' . a:name
+  let tmux = filereadable(v:this_session)
+  let base = getcwd() . (tmux ? '/tmux:' : '/term:') . a:name
   let name = base | let n = 1
   while bufexists(name) | let n += 1 | let name = base . n | endwhile
   if a:new | split | endif
-  let s:cmd = a:cmd
-  exe 'edit' fnameescape(name)
-  let s:cmd = ''
+  if tmux
+    let s:cmd = a:cmd
+    exe 'edit' fnameescape(name)
+    let s:cmd = ''
+  else
+    enew
+    call jobstart(empty(a:cmd) ? split(&shell) : a:cmd, {'term': v:true, 'env': s:ClaudeEnv()})
+    exe 'keepalt file' fnameescape(name)
+  endif
   startinsert
+endfunction
+" claude started in a terminal connects to this nvim's claudecode.nvim server (vimrc.vim), the env its own terminals get
+function! s:ClaudeEnv() abort
+  let port = luaeval("package.loaded.claudecode and require('claudecode').state.port or 0")
+  return port ? {'CLAUDE_CODE_SSE_PORT': string(port), 'ENABLE_IDE_INTEGRATION': 'true', 'FORCE_CODE_TERMINAL': 'true'} : {}
 endfunction
 function! s:TerminalOpen() abort
   let name = fnamemodify(expand('<afile>'), ':p')
   let dir = fnamemodify(name, ':h')
-  " tmux turns . and : in session names into _, and they'd break -t targets
+  " tmux turns . and : in session names into _, and they'd break -t targets; [5:] drops tmux: / term:
   let b:tmux_id = substitute(dir . '/' . fnamemodify(name, ':t')[5:], '[.:]', '_', 'g')
-  " claude started in it connects to this nvim's claudecode.nvim server (vimrc.vim), the env its own terminals get;
-  " only a new session takes -e: a claude reattached after a VimR restart keeps the old port and stays unconnected, and
-  " /ide offers only an nvim whose cwd holds claude's; so /exit, :Claude, /resume
-  let port = luaeval("package.loaded.claudecode and require('claudecode').state.port or 0")
-  let env = port ? ['-e', 'CLAUDE_CODE_SSE_PORT=' . port, '-e', 'ENABLE_IDE_INTEGRATION=true', '-e', 'FORCE_CODE_TERMINAL=true'] : []
-  call jobstart(s:tmux + ['new-session', '-A', '-s', b:tmux_id, '-c', dir] + env + (empty(get(s:, 'cmd')) ? [] : [s:cmd]), {'term': v:true})
+  " only a new session takes the env (-e): a claude reattached after a VimR restart keeps the old port and stays
+  " unconnected. Say so: /ide in it connects it here, if this nvim's start cwd (lock file workspace) holds claude's,
+  " else /exit, :Claude, /resume
+  let env = s:ClaudeEnv()
+  if !empty(env) && fnamemodify(name, ':t') =~# '^t\%(mux\|erm\):claude\d*$'
+    let old = matchstr(system(s:tmux + ['show-environment', '-t', '=' . b:tmux_id, 'CLAUDE_CODE_SSE_PORT']), '=\zs\d\+')
+    if !empty(old) && old !=# env.CLAUDE_CODE_SSE_PORT
+      call luaeval('vim.notify(_A, vim.log.levels.WARN)', 'Этот claude подключён к закрытому окну VimR: набери в нём /ide и выбери Neovim'
+            \ . ' (нет в списке — /exit, затем :Claude и /resume)')
+    endif
+  endif
+  let opts = flatten(map(items(env), {_, kv -> ['-e', kv[0] . '=' . kv[1]]}))
+  call jobstart(s:tmux + ['new-session', '-A', '-s', b:tmux_id, '-c', dir] + opts + (empty(get(s:, 'cmd')) ? [] : [s:cmd]), {'term': v:true})
   " jobstart renamed the buffer to term://...: back to its own full name, so it can't clash with another buffer
   exe 'keepalt file' fnameescape(name)
   " fugitive takes a terminal's repo (git branch in the tabline, :Git) from the window's cwd, not where it was started;
@@ -306,7 +328,7 @@ function! s:TerminalOpen() abort
 endfunction
 augroup tmux_terminal
   autocmd!
-  autocmd BufReadCmd tmux:* call s:TerminalOpen()
+  autocmd BufReadCmd tmux:*,term:* call s:TerminalOpen()
 augroup END
 command! -nargs=? Terminal call s:Terminal(0, '', empty(<q-args>) ? 'term' : <q-args>)
 command! -nargs=? NewTerminal call s:Terminal(1, '', empty(<q-args>) ? 'term' : <q-args>)
@@ -331,7 +353,7 @@ Desc x <Leader>as Выделение в Claude
 nnoremap <silent> <Leader>ac :call <SID>ClaudeFocus()<CR>
 Desc n <Leader>ac Перейти в Claude и обратно
 function! s:ClaudeFocus() abort
-  let pat = '/tmux:claude\d*$'
+  let pat = '/t\%(mux\|erm\):claude\d*$'
   if bufname() =~# pat | silent! wincmd p | return | endif
   let wins = filter(range(1, winnr('$')), {_, w -> bufname(winbufnr(w)) =~# pat})
   if !empty(wins) | execute wins[0] . 'wincmd w' | startinsert | return | endif
