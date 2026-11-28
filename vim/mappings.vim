@@ -231,6 +231,8 @@ function! s:ClaudeFocus() abort
   if empty(bufs) | call s:Terminal(0, 'claude', 'claude') | else | execute 'buffer' bufs[0].bufnr | startinsert | endif
 endfunction
 nnoremap <silent> <Leader>f :call <SID>FzfUp(1, getcwd(), '')<CR>
+" visual: the selection's first line as the query, exact (') and spaces escaped, else fzf matches each word fuzzily
+xnoremap <silent> <Leader>f :<C-u>call <SID>FzfUp(1, getcwd(), "'" . escape(getregion(getpos("'<"), getpos("'>"), {'type': visualmode()})[0], ' '))<CR>
 " Space o — file structure like Rider, in source order: LSP symbols in Neovim (roslyn), else ctags (:BTags)
 if has('nvim')
 lua << EOF
