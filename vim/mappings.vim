@@ -199,6 +199,9 @@ function! s:TerminalOpen() abort
   call jobstart(s:tmux + ['new-session', '-A', '-s', b:tmux_id, '-c', dir] + (empty(get(s:, 'cmd')) ? [] : [s:cmd]), {'term': v:true})
   " jobstart renamed the buffer to term://...: back to its own full name, so it can't clash with another buffer
   exe 'keepalt file' fnameescape(name)
+  " fugitive takes a terminal's repo (git branch in the tabline, :Git) from the window's cwd, not where it was started;
+  " after :file, whose BufFilePost unlets b:git_dir; '' falls back to the cwd
+  if exists('*FugitiveExtractGitDir') | let b:git_dir = FugitiveExtractGitDir(dir) | endif
 endfunction
 augroup tmux_terminal
   autocmd!

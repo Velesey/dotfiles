@@ -13,8 +13,20 @@ let g:airline#extensions#tabline#enabled = 1
 function! ProjectLabel(none) abort
   return filereadable(v:this_session) ? fnamemodify(resolve(v:this_session), ':t') : a:none
 endfunction
+" git branch next to it: of the current buffer's repo (a :Terminal's is where it started, mappings.vim), short hash when
+" detached; fugitive caches HEAD by mtime
+function! BranchLabel() abort
+  if !exists('*FugitiveHead') | return '' | endif
+  let b = FugitiveHead(7)
+  " buffers fugitive finds no repo for (diffview://, files outside any repo): the cwd's
+  if empty(b) | let b = fugitive#Head(7, FugitiveExtractGitDir(getcwd())) | endif
+  return empty(b) ? '' : ' ⎇ ' . b
+endfunction
 " %@ProjectPick@...%X: clicking the name opens the project picker, like Space P (mappings.vim)
-let g:airline#extensions#tabline#buffers_label = '%@ProjectPick@%{ProjectLabel("buffers")}%X'
+" the buffers label is the one on the right; with several tabs airline also puts the tabs label on the left
+" the branch sits outside the name's block, in the bar's own colors (airline_tab's background is the fill's, so no
+" branch leaves no trace); no %{%%}: airline evals %{} itself to measure the tabline and can't parse that
+let g:airline#extensions#tabline#buffers_label = '%@ProjectPick@%{ProjectLabel("buffers")} %#airline_tab#%{BranchLabel()}%X'
 let g:airline#extensions#tabline#tabs_label = '%@ProjectPick@%{ProjectLabel("tabs")}%X'
 " VimR shows this tabline only with its own tab bar off (Preferences, uses-custom-tab = 0)
 " VimR window title: open project — file; %( %) drops the dash when no project is open
