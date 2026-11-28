@@ -569,6 +569,8 @@ local function twin(lhs, mods)
     local key = lhs:match('^<[^<>]+>', i)
     if key then
       local mod, ch = key:match('^<([CMA])%-(%a)>$')
+" Space g s — changed files (git status) in fzf with their diff as the preview, like telescope's git_status
+nnoremap <silent> <leader>gs :GFiles?<CR>
       local r = mods and mod and tr[mod == 'C' and ch:lower() or ch]
       out[#out + 1] = r and ('<' .. mod .. '-' .. r .. '>') or key
       i = i + #key
