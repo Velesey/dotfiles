@@ -198,6 +198,17 @@ let g:multi_cursor_next_key            = '<C-N>'
 let g:multi_cursor_prev_key            = '<C-P>'
 let g:multi_cursor_skip_key            = '<C-X>'
 let g:multi_cursor_quit_key            = '<Esc>'
+" the plugin sets its highlights once, only if missing; :colorscheme (also Space rr) leaves them cleared, not missing,
+" and the extra cursors turn invisible: set them again after each colorscheme, as the plugin does
+function! s:MultiCursorHl() abort
+  highlight multiple_cursors_cursor term=reverse cterm=reverse gui=reverse
+  highlight! link multiple_cursors_visual Visual
+endfunction
+augroup multi_cursor_hl
+  autocmd!
+  autocmd ColorScheme * call s:MultiCursorHl()
+augroup END
+call s:MultiCursorHl()
 " /vim-multiple-cursors ---------------------
 
 " spelling -------------------
