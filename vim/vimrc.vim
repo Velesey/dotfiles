@@ -124,11 +124,7 @@ Plug 'kshenoy/vim-signature'
 Plug 'tpope/vim-repeat'
 
 "cursors
-" if exists('g:vscode')
-    " Plug 'vscode-neovim/vscode-multi-cursor.nvim'
-" else
-    Plug 'terryma/vim-multiple-cursors'
-" endif
+Plug 'terryma/vim-multiple-cursors'
 
 "Tabular
 Plug 'godlygeek/tabular'
@@ -182,7 +178,8 @@ lua << EOF
 pcall(function() require('roslyn').setup() end)
 -- claudecode.nvim: only its server, which the claude CLI connects to; :Claude runs claude in tmux itself and hands it
 -- the port (mappings.vim). log_level warn: info would notify "started on port" on every start
-pcall(function() require('claudecode').setup({ terminal = { provider = 'none' }, log_level = 'warn' }) end)
+-- connection_timeout 30 s: Space a s opens a claude and queues the file until it connects, a cold start can pass 10 s
+pcall(function() require('claudecode').setup({ terminal = { provider = 'none' }, log_level = 'warn', connection_timeout = 30000 }) end)
 -- command_palette: ':' and its completion menu float at the top center, like VS Code
 -- lsp.progress off: a server here sends $/progress without a token and noice's handler crashes on it (progress.lua:20)
 pcall(function() require('noice').setup({ presets = { command_palette = true }, lsp = { progress = { enabled = false } } }) end)

@@ -139,11 +139,14 @@ endif
 tnoremap <Esc><Esc> <C-\><C-n>
 Desc t <Esc><Esc> Выйти из режима терминала
 " so in terminal mode that wait is short; timeoutlen is global, hence set on enter and reset to default on leave
-augroup term_timeoutlen
-  autocmd!
-  autocmd TermEnter * set timeoutlen=300
-  autocmd TermLeave * set timeoutlen&
-augroup END
+" (nvim's terminal-mode events: plain Vim has no TermEnter/TermLeave)
+if exists('##TermEnter')
+  augroup term_timeoutlen
+    autocmd!
+    autocmd TermEnter * set timeoutlen=300
+    autocmd TermLeave * set timeoutlen&
+  augroup END
+endif
 " fzf runs in a terminal buffer: its Esc closes it at once, without waiting for a second Esc
 augroup fzf_esc
   autocmd!
@@ -307,8 +310,16 @@ command! NewTerminalClaude call s:Terminal(1, 'claude', 'claude')
 " Space a — claude: s puts the selection (visual) / this file (normal) into its prompt as an @-mention (claudecode.nvim,
 " vimrc.vim); c jumps into this tab's claude window, else shows the last claude buffer / a new claude on the right,
 " and from claude (Esc Esc first) jumps back
-nnoremap <silent> <Leader>as :ClaudeCodeAdd %<CR>
+nnoremap <silent> <Leader>as :call <SID>ClaudeAdd()<CR>
 Desc n <Leader>as Файл в Claude
+" no claude connected: open one first, as Space a c; claudecode.nvim holds the file until it connects (connection_timeout)
+function! s:ClaudeAdd() abort
+  let file = expand('%:p')
+  if !luaeval("package.loaded.claudecode ~= nil and require('claudecode').is_claude_connected()")
+    call s:ClaudeFocus()
+  endif
+  execute 'ClaudeCodeAdd' fnameescape(file)
+endfunction
 xnoremap <silent> <Leader>as :ClaudeCodeSend<CR>
 Desc x <Leader>as Выделение в Claude
 nnoremap <silent> <Leader>ac :call <SID>ClaudeFocus()<CR>
@@ -771,16 +782,3 @@ end
 EOF
 endif
 " /Russian layout ---------------------
-
-if exists('g:vscode')
-" vscode bookmarks plugin ------------------
-nmap mm <Cmd>call VSCodeNotify('bookmarks.toggle')<CR>
-nmap mi <Cmd>call VSCodeNotify('bookmarks.toggleLabeled')<CR>
-nmap mM <Cmd>call VSCodeNotify('bookmarks.toggleLabeled')<CR>
-nmap ma <Cmd>call VSCodeNotify('bookmarks.list')<CR>
-nmap mn <Cmd>call VSCodeNotify('bookmarks.jumpToNext')<CR>
-nmap mp <Cmd>call VSCodeNotify('bookmarks.jumpToPrevious')<CR>
-nmap mc <Cmd>call VSCodeNotify('bookmarks.clear')<CR>
-nmap mx <Cmd>call VSCodeNotify('bookmarks.clearFromAllFiles')<CR>
-" /vscode bookmarks plugin ------------------
-endif
