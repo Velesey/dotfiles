@@ -413,6 +413,17 @@ if ok then
   local q = { { 'n', 'q', '<Cmd>DiffviewClose<CR>', { desc = 'Close diffview' } } }
   diffview.setup({
     use_icons = pcall(require, 'nvim-web-devicons'), -- diffview errors on icons without it
+    -- a project reopening a gitlab.nvim review as a plain diffview leaves it without gitlab's keymaps: c gives E21
+    restore_session = false,
+    -- diffview's windows inherit the window's :lcd (a project may keep a subdir); gitlab.nvim runs git diff there with
+    -- repo-relative paths, gets nothing and sends every line as unchanged: GitLab 400 "line_code can't be blank"
+    hooks = { view_opened = function(view)
+      local root = view.adapter and view.adapter.ctx.toplevel
+      if not root then return end
+      for _, win in ipairs(vim.api.nvim_tabpage_list_wins(view.tabpage)) do
+        vim.api.nvim_win_call(win, function() vim.cmd.lcd(vim.fn.fnameescape(root)) end)
+      end
+    end },
     keymaps = { view = q, file_panel = q, file_history_panel = q },
   })
   -- desert paints filler lines (DiffDelete) bright purple: faint gray dashes in diffview instead.
