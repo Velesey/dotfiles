@@ -352,6 +352,23 @@ augroup project_save
   " VimR quits with :qa! and doesn't wait for an answer (Cmd-Q), so there it saves without asking
   autocmd VimLeavePre * call s:ProjectAskSave(!get(g:, 'gui_vimr'))
 augroup END
+" a session restores the cwd it was saved with: ~ when VimR started there. Then cd to the git root (else the dir) of the
+" file it opened (current window, else its first file or tmux terminal), so Terminal/Claude and Space p start in the
+" project; the next save records it
+function! s:ProjectCd() abort
+  if getcwd(-1) !=# expand('~') | return | endif
+  let dirs = map(filter([bufnr('%')] + range(1, bufnr('$')), {_, b -> !empty(bufname(b))
+        \ && getbufvar(b, '&buftype') =~# '^\%(terminal\)\=$'}), {_, b -> fnamemodify(bufname(b), ':p:h')})
+  let dir = get(filter(dirs, 'isdirectory(v:val)'), 0, '')
+  if empty(dir) | return | endif
+  let root = trim(system(['git', '-C', dir, 'rev-parse', '--show-toplevel']))
+  execute 'cd' fnameescape(v:shell_error ? dir : root)
+endfunction
+augroup project_cwd
+  autocmd!
+  " sessions fire it via doautoall, once per buffer and in a temporary window: run once after, in the session's window
+  autocmd SessionLoadPost * call timer_start(0, {-> s:ProjectCd()})
+augroup END
 nnoremap <silent> <Leader>P :call ProjectPick()<CR>
 " /fzf ---------------------
 
@@ -448,6 +465,8 @@ if ok then
         vim.api.nvim_win_call(win, function() vim.cmd.lcd(vim.fn.fnameescape(root)) end)
       end
     end },
+    -- g Ctrl-x: side by side, top/bottom, one window (inline; a gitlab.nvim review can't comment deleted lines there)
+    view = { cycle_layouts = { default = { 'diff2_horizontal', 'diff2_vertical', 'diff1_inline' } } },
     keymaps = { view = q, file_panel = q, file_history_panel = q },
   })
   -- desert paints filler lines (DiffDelete) bright purple: faint gray dashes in diffview instead.
@@ -485,13 +504,27 @@ if ok_gl then
       vim.api.nvim_create_autocmd({ 'VimEnter', 'ColorScheme' }, { callback = function() pcall(au.callback) end })
     end
   end
-  -- :MR — pick an open MR, then in the background: stash tracked changes (Unity keeps touching .meta), fetch, check out
-  -- its branch at origin's tip, open the review. glc does the same but blocks VimR for the whole checkout.
+  -- diffview's inline layout keeps the old side as a_file with no window; gitlab.nvim reads layout.a.file and errors.
+  -- Give it that side: comments then work on new and unchanged lines (deleted ones are virtual lines, no cursor there)
+  local reviewer = require('gitlab.reviewer')
+  local get_layout = reviewer.get_layout
+  reviewer.get_layout = function()
+    local l = get_layout()
+    if not (l and not l.a and l.a_file) then return l end
+    return setmetatable({ a = { file = l.a_file, focus = function() l.b:focus() end } }, { __index = l })
+  end
+  -- :MR — pick an open MR; with local changes pick Stash or Reset; then in the background: stash or drop all changes,
+  -- untracked too (Unity leaves .meta of folders the MR's branch tracks, and checkout refuses to overwrite them),
+  -- fetch, check out its branch at origin's tip, open the review. glc does the same but blocks VimR for the checkout.
+  -- Reset keeps ignored files (Library/ etc.: dropping them means a full Unity reimport).
   -- A stale local branch is moved to origin's tip before the checkout (fetch b:b, fast-forward only), so files are
   -- rewritten once, not checked out old and then fast-forwarded. Back: :Git checkout - | Git stash pop
   local mr_checkout = [[
     set -e
-    if [ -n "$(git status --short --untracked-files=no)" ]; then git stash push -q -m 'before MR review'; echo stashed; fi
+    if [ -n "$(git status --porcelain)" ]; then
+      if [ "$2" = reset ]; then git reset -q --hard; git clean -q -fd; echo reset
+      else git stash push -q -u -m 'before MR review'; echo stashed; fi
+    fi
     git fetch -q origin
     if [ "$(git branch --show-current)" = "$1" ]; then git merge -q --ff-only '@{u}' || true
     else
@@ -507,16 +540,25 @@ if ok_gl then
         return ('!%d %s [%s -> %s] (%s)'):format(m.iid, m.title, m.source_branch, m.target_branch, m.author.name)
       end }, function(mr)
         if not mr then return end
-        if require('gitlab.reviewer').is_open then require('gitlab.reviewer').close() end
-        vim.notify('MR !' .. mr.iid .. ': switching to ' .. mr.source_branch .. '...')
-        vim.system({ 'sh', '-c', mr_checkout, 'sh', mr.source_branch }, { text = true }, vim.schedule_wrap(function(r)
-          if r.code ~= 0 then return notify_err('MR checkout: ' .. r.stderr) end
-          if r.stdout:find('stashed') then vim.notify('Local changes stashed ("before MR review")') end
-          -- what glc does after its checkout; a running server still holds the previous branch's MR
-          local state = require('gitlab.state')
-          state.chosen_mr_iid = mr.iid
-          if state.go_server_running then require('gitlab.server').restart(gitlab.review) else gitlab.review() end
-        end))
+        local function switch(mode)
+          if require('gitlab.reviewer').is_open then require('gitlab.reviewer').close() end
+          vim.notify('MR !' .. mr.iid .. ': switching to ' .. mr.source_branch .. '...')
+          vim.system({ 'sh', '-c', mr_checkout, 'sh', mr.source_branch, mode }, { text = true }, vim.schedule_wrap(function(r)
+            if r.code ~= 0 then return notify_err('MR checkout: ' .. r.stderr) end
+            if r.stdout:find('stashed') then vim.notify('Local changes stashed ("before MR review")') end
+            if r.stdout:find('reset') then vim.notify('Local changes and untracked files deleted') end
+            -- what glc does after its checkout; a running server still holds the previous branch's MR
+            local state = require('gitlab.state')
+            state.chosen_mr_iid = mr.iid
+            if state.go_server_running then require('gitlab.server').restart(gitlab.review) else gitlab.review() end
+          end))
+        end
+        local changes = vim.fn.systemlist({ 'git', 'status', '--porcelain' })
+        if #changes == 0 then return switch('stash') end
+        -- straight from this sink: fzf.vim focuses a popup opened here
+        local modes = { { 'stash', 'Stash: keep them in git stash' }, { 'reset', 'Reset: delete them and all untracked files' } }
+        vim.ui.select(modes, { prompt = #changes .. ' local changes', format_item = function(m) return m[2] end },
+          function(m) if m then switch(m[1]) end end)
       end)
     end))
   end, {})
