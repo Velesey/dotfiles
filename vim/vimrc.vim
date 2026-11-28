@@ -109,6 +109,9 @@ Plug 'ekalinin/Dockerfile.vim'
 "C#
 Plug 'seblyng/roslyn.nvim'
 
+" Claude Code IDE integration: claude sees the selection/open file, its edits come as diffs (setup in the lua block below)
+Plug 'coder/claudecode.nvim'
+
 "Airline
 Plug 'vim-airline/vim-airline' "lean & mean status/tabline for vim that's light as air
 
@@ -174,6 +177,9 @@ if has('nvim')
 lua << EOF
 -- roslyn.nvim only calls vim.lsp.enable() from setup()
 pcall(function() require('roslyn').setup() end)
+-- claudecode.nvim: only its server, which the claude CLI connects to; :Claude runs claude in tmux itself and hands it
+-- the port (mappings.vim). log_level warn: info would notify "started on port" on every start
+pcall(function() require('claudecode').setup({ terminal = { provider = 'none' }, log_level = 'warn' }) end)
 -- command_palette: ':' and its completion menu float at the top center, like VS Code
 -- lsp.progress off: a server here sends $/progress without a token and noice's handler crashes on it (progress.lua:20)
 pcall(function() require('noice').setup({ presets = { command_palette = true }, lsp = { progress = { enabled = false } } }) end)
@@ -238,7 +244,17 @@ vim.lsp.config('rust_analyzer', {
   -- Cargo.lock first so workspace members share one server instead of one per crate
   root_dir = function(buf, on_dir) on_dir(vim.fs.root(buf, 'Cargo.lock') or vim.fs.root(buf, { 'Cargo.toml', '.git' })) end,
 })
-vim.lsp.enable({ 'tsgo', 'rust_analyzer' })
+-- Copilot ghost text (nvim 0.12 inline completion, Tab accepts: mappings.vim); server from mason or
+-- npm i -g @github/copilot-language-server, logged in by any Copilot client (shared ~/.config/github-copilot)
+if vim.fn.executable('copilot-language-server') == 0 then path_add(vim.fn.stdpath('data') .. '/mason/bin') end
+vim.lsp.config('copilot', {
+  cmd = { 'copilot-language-server', '--stdio' },
+  root_markers = { '.git' },
+  init_options = { editorInfo = { name = 'Neovim', version = tostring(vim.version()) },
+                   editorPluginInfo = { name = 'Neovim', version = tostring(vim.version()) } },
+})
+vim.lsp.enable({ 'tsgo', 'rust_analyzer', 'copilot' })
+vim.lsp.inline_completion.enable()
 -- built-in LSP autocomplete (pops up after '.', '(' etc.)
 vim.api.nvim_create_autocmd('LspAttach', { group = vim.api.nvim_create_augroup('lsp_completion', {}), callback = function(ev)
   local c = vim.lsp.get_client_by_id(ev.data.client_id)

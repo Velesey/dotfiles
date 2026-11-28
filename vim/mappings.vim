@@ -32,8 +32,6 @@ map <Leader>ie <Plug>CamelCaseMotion_ie
 " /camelCase ------------------
 
 " windows-style ------------------
-map <leader>a ggVG
-
 nmap <leader>c "*yy
 vmap <leader>c "*y
 
@@ -196,7 +194,12 @@ function! s:TerminalOpen() abort
   let dir = fnamemodify(name, ':h')
   " tmux turns . and : in session names into _, and they'd break -t targets
   let b:tmux_id = substitute(dir . '/' . fnamemodify(name, ':t')[5:], '[.:]', '_', 'g')
-  call jobstart(s:tmux + ['new-session', '-A', '-s', b:tmux_id, '-c', dir] + (empty(get(s:, 'cmd')) ? [] : [s:cmd]), {'term': v:true})
+  " claude started in it connects to this nvim's claudecode.nvim server (vimrc.vim), the env its own terminals get;
+  " only a new session takes -e: a claude reattached after a VimR restart keeps the old port and stays unconnected, and
+  " /ide offers only an nvim whose cwd holds claude's; so /exit, :Claude, /resume
+  let port = luaeval("package.loaded.claudecode and require('claudecode').state.port or 0")
+  let env = port ? ['-e', 'CLAUDE_CODE_SSE_PORT=' . port, '-e', 'ENABLE_IDE_INTEGRATION=true', '-e', 'FORCE_CODE_TERMINAL=true'] : []
+  call jobstart(s:tmux + ['new-session', '-A', '-s', b:tmux_id, '-c', dir] + env + (empty(get(s:, 'cmd')) ? [] : [s:cmd]), {'term': v:true})
   " jobstart renamed the buffer to term://...: back to its own full name, so it can't clash with another buffer
   exe 'keepalt file' fnameescape(name)
   " fugitive takes a terminal's repo (git branch in the tabline, :Git) from the window's cwd, not where it was started;
@@ -212,6 +215,21 @@ command! -nargs=? NewTerminal call s:Terminal(1, '', empty(<q-args>) ? 'term' : 
 command! TerminalClaude call s:Terminal(0, 'claude', 'claude')
 command! Claude TerminalClaude
 command! NewTerminalClaude call s:Terminal(1, 'claude', 'claude')
+" Space a — claude: s puts the selection (visual) / this file (normal) into its prompt as an @-mention (claudecode.nvim,
+" vimrc.vim); c jumps into this tab's claude window, else shows the last claude buffer / a new claude on the right,
+" and from claude (Esc Esc first) jumps back
+nnoremap <silent> <Leader>as :ClaudeCodeAdd %<CR>
+xnoremap <silent> <Leader>as :ClaudeCodeSend<CR>
+nnoremap <silent> <Leader>ac :call <SID>ClaudeFocus()<CR>
+function! s:ClaudeFocus() abort
+  let pat = '/tmux:claude\d*$'
+  if bufname() =~# pat | silent! wincmd p | return | endif
+  let wins = filter(range(1, winnr('$')), {_, w -> bufname(winbufnr(w)) =~# pat})
+  if !empty(wins) | execute wins[0] . 'wincmd w' | startinsert | return | endif
+  let bufs = sort(filter(getbufinfo({'buflisted': 1}), {_, b -> b.name =~# pat}), {a, b -> b.lastused - a.lastused})
+  botright vsplit
+  if empty(bufs) | call s:Terminal(0, 'claude', 'claude') | else | execute 'buffer' bufs[0].bufnr | startinsert | endif
+endfunction
 nnoremap <silent> <Leader>f :call <SID>FzfUp(1, getcwd(), '')<CR>
 " Space o — file structure like Rider, in source order: LSP symbols in Neovim (roslyn), else ctags (:BTags)
 if has('nvim')
@@ -343,6 +361,10 @@ map <Leader>x _yiw"zPf$Plxj
 inoremap <expr> <CR> complete_info(['selected']).selected != -1 ? "\<C-y>" : "\<CR>"
 if has('nvim')
 lua << EOF
+-- Tab accepts the Copilot ghost text (vimrc.vim), otherwise a normal Tab
+vim.keymap.set('i', '<Tab>', function()
+  if not vim.lsp.inline_completion.get() then return '<Tab>' end
+end, { expr = true, desc = 'Accept Copilot suggestion' })
 -- usages in fzf.vim with preview, Enter jumps to the selected one
 local function usages()
   vim.lsp.buf.references(nil, { on_list = function(t)
@@ -474,7 +496,6 @@ endif
 " Ctrl/Alt + Cyrillic arrive as <C-ц>/<M-р> (VimR; Alt in a terminal too) and are remapped to their Latin keys
 " Plain Vim (~/.vimrc) gets no twins (they're Lua), so it keeps the ones it needs by hand
 if !has('nvim')
-  map <leader>ф ggVG
   nmap <leader>с "*yy
   vmap <leader>с "*y
   map <leader>м "*p
