@@ -104,15 +104,21 @@ map gn :bn<cr>
 Desc nxo gn Следующий буфер
 map gp :bp<cr>
 Desc nxo gp Предыдущий буфер
-" Alt-hjkl — resize the window (macOS: Option needs "Option as Meta" in the terminal, else it types ˙∆˚¬)
-nnoremap <M-h> <Cmd>vertical resize -5<CR>
-Desc n <M-h> Сузить окно
-nnoremap <M-l> <Cmd>vertical resize +5<CR>
-Desc n <M-l> Расширить окно
-nnoremap <M-j> <Cmd>resize -2<CR>
-Desc n <M-j> Уменьшить высоту окна
-nnoremap <M-k> <Cmd>resize +2<CR>
-Desc n <M-k> Увеличить высоту окна
+" Space W — resize mode: h/l narrower/wider, j/k lower/taller, as many times as needed; any other key (Esc) leaves.
+" Not Alt-hjkl: macOS terminals pass Option only with "Option as Meta" set. Space w is camelCase w
+nnoremap <silent> <Leader>W :call <SID>ResizeMode()<CR>
+Desc n <Leader>W Размер окна: hjkl, Esc — выход
+let s:resize = {'h': 'vertical resize -5', 'l': 'vertical resize +5', 'j': 'resize -2', 'k': 'resize +2',
+      \ 'р': 'vertical resize -5', 'д': 'vertical resize +5', 'о': 'resize -2', 'л': 'resize +2'}
+function! s:ResizeMode() abort
+  while 1
+    redraw | echo '-- Размер окна -- h/l ширина, j/k высота, Esc выход'
+    let c = getcharstr()
+    if !has_key(s:resize, c) | break | endif
+    execute s:resize[c]
+  endwhile
+  redraw | echo ''
+endfunction
 " Ctrl-w m hjkl — move the window into its neighbour: under the left/right one, right of the one below/above;
 " no neighbour that way — same as Ctrl-w HJKL. Moving into a split needs nvim_win_set_config (Neovim 0.10+)
 function! s:WinMoveInto(dir) abort
