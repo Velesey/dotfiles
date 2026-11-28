@@ -1,50 +1,118 @@
 let mapleader=" "
+" Every mapping has a Russian description (AGENTS.md): which-key shows it after a pause on a prefix (Space, g, z...).
+" Lua: the desc option. Vimscript mappings have none: Desc {modes} {lhs} {описание} right after one adds it (Neovim only)
+command! -nargs=+ Desc call <SID>Desc(<q-args>)
+function! s:Desc(args) abort
+  if !has('nvim') | return | endif
+  let [modes, lhs, desc] = matchlist(a:args, '^\(\S\+\)\s\+\(\S\+\)\s\+\(.*\)')[1:3]
+  for m in split(modes, '\zs')
+    let d = maparg(lhs, m, 0, 1)
+    if empty(d) | echohl WarningMsg | echom 'Desc: no ' . m . ' mapping ' . lhs | echohl None | continue | endif
+    call mapset(m, 0, extend(d, {'desc': desc}))
+  endfor
+endfunction
+if has('nvim')
+lua << EOF
+local ok, wk = pcall(require, 'which-key')
+if ok then
+  wk.setup({
+    -- hide the Cyrillic twins (Russian layout below), they'd double every entry; typed in the popup they still work
+    filter = function(m) return not m.lhs:find('[\208\209]') end,
+    spec = {
+      { '<leader>a', group = 'Claude' },
+      { '<leader>g', group = 'Git' },
+      { '<leader>i', group = 'Объекты camelCase' },
+      { '<C-w>m', group = 'Переместить окно в соседнее' },
+      -- plugins' own default mappings
+      { '<leader>hp', desc = 'Показать изменение (hunk)' },
+      { '<leader>hs', desc = 'Изменение в индекс (git add)', mode = { 'n', 'x' } },
+      { '<leader>hu', desc = 'Откатить изменение' },
+      { '<leader>tm', desc = 'Режим таблиц вкл/выкл' },
+      { '<leader>tt', desc = 'Текст в таблицу', mode = { 'n', 'x' } },
+      { '<leader>T', desc = 'Текст в таблицу по разделителю', mode = 'x' },
+    },
+  })
+end
+EOF
+endif
+
 " reload config without restarting nvim
 nnoremap <leader>rr <Cmd>source $MYVIMRC<CR>
+Desc n <leader>rr Перечитать конфиг
 
 nmap <C-e> :NERDTreeToggle<CR>
+Desc n <C-e> Дерево файлов
 nmap <C-e><C-e> :NERDTreeFind<CR>
+Desc n <C-e><C-e> Текущий файл в дереве
 nmap <F8> :TagbarToggle<CR>
+Desc n <F8> Структура файла (Tagbar)
 
 " easymotion ------------------
 let g:EasyMotion_do_mapping = 0 " Disable default mappings
 map <Leader>l <Plug>(easymotion-lineforward)
+Desc nxo <Leader>l Прыжок вправо по строке
 map <Leader>L <Plug>(easymotion-overwin-line)
+Desc nxo <Leader>L Прыжок к строке в любом окне
 map <Leader>j <Plug>(easymotion-j)
+Desc nxo <Leader>j Прыжок к строке ниже
 map <Leader>k <Plug>(easymotion-k)
+Desc nxo <Leader>k Прыжок к строке выше
 map <Leader>h <Plug>(easymotion-linebackward)
+Desc nxo <Leader>h Прыжок влево по строке
 map <Leader>s <Plug>(easymotion-s2)
+Desc nxo <Leader>s Прыжок по двум символам
 map <Leader>S <Plug>(easymotion-overwin-f2)
+Desc nxo <Leader>S Прыжок по двум символам в любом окне
 map <Leader>t <Plug>(easymotion-t2)
+Desc nxo <Leader>t Прыжок до двух символов
+" normal and visual Space f are rg search (fzf below)
 map <Leader>f <Plug>(easymotion-bd-f)
+Desc o <Leader>f Прыжок к символу
 map <Leader>F <Plug>(easymotion-overwin-f)
+Desc nxo <Leader>F Прыжок к символу в любом окне
 " /easymotion ------------------
 
 " /camelCase ------------------
 map <Leader>w <Plug>CamelCaseMotion_w
+Desc nxo <Leader>w Следующее слово camelCase
 map <Leader>b <Plug>CamelCaseMotion_b
+Desc nxo <Leader>b Предыдущее слово camelCase
 map <Leader>e <Plug>CamelCaseMotion_e
+Desc nxo <Leader>e Конец слова camelCase
 map <Leader>ge <Plug>CamelCaseMotion_ge
+Desc nxo <Leader>ge Конец предыдущего слова camelCase
 
 map <Leader>iw <Plug>CamelCaseMotion_iw
+Desc nxo <Leader>iw Слово camelCase
 map <Leader>ib <Plug>CamelCaseMotion_ib
+Desc nxo <Leader>ib Слово camelCase назад
 map <Leader>ie <Plug>CamelCaseMotion_ie
+Desc nxo <Leader>ie Слово camelCase до конца
 " /camelCase ------------------
 
 " windows-style ------------------
 nmap <leader>c "*yy
+Desc n <leader>c Копировать строку в системный буфер
 vmap <leader>c "*y
+Desc x <leader>c Копировать в системный буфер
 
 map <leader>v "*p
+Desc nxo <leader>v Вставить из системного буфера
 " /windows-style ------------------
 
 map gn :bn<cr>
+Desc nxo gn Следующий буфер
 map gp :bp<cr>
+Desc nxo gp Предыдущий буфер
 " Alt-hjkl — resize the window (macOS: Option needs "Option as Meta" in the terminal, else it types ˙∆˚¬)
 nnoremap <M-h> <Cmd>vertical resize -5<CR>
+Desc n <M-h> Сузить окно
 nnoremap <M-l> <Cmd>vertical resize +5<CR>
+Desc n <M-l> Расширить окно
 nnoremap <M-j> <Cmd>resize -2<CR>
+Desc n <M-j> Уменьшить высоту окна
 nnoremap <M-k> <Cmd>resize +2<CR>
+Desc n <M-k> Увеличить высоту окна
 " Ctrl-w m hjkl — move the window into its neighbour: under the left/right one, right of the one below/above;
 " no neighbour that way — same as Ctrl-w HJKL. Moving into a split needs nvim_win_set_config (Neovim 0.10+)
 function! s:WinMoveInto(dir) abort
@@ -57,14 +125,19 @@ function! s:WinMoveInto(dir) abort
 endfunction
 if has('nvim')
   nnoremap <silent> <C-w>mh <Cmd>call <SID>WinMoveInto('h')<CR>
+  Desc n <C-w>mh В окно слева
   nnoremap <silent> <C-w>mj <Cmd>call <SID>WinMoveInto('j')<CR>
+  Desc n <C-w>mj В окно снизу
   nnoremap <silent> <C-w>mk <Cmd>call <SID>WinMoveInto('k')<CR>
+  Desc n <C-w>mk В окно сверху
   nnoremap <silent> <C-w>ml <Cmd>call <SID>WinMoveInto('l')<CR>
+  Desc n <C-w>ml В окно справа
 endif
 
 " Esc Esc leaves terminal mode, a single Esc goes to the program (e.g. claude) after timeoutlen
 " VimR drops modifiers on Esc, so a Shift/Ctrl-Esc variant can't work
 tnoremap <Esc><Esc> <C-\><C-n>
+Desc t <Esc><Esc> Выйти из режима терминала
 " so in terminal mode that wait is short; timeoutlen is global, hence set on enter and reset to default on leave
 augroup term_timeoutlen
   autocmd!
@@ -75,6 +148,7 @@ augroup END
 augroup fzf_esc
   autocmd!
   autocmd FileType fzf tnoremap <buffer> <nowait> <Esc> <Esc>
+  autocmd FileType fzf Desc t <Esc> Закрыть fzf
   autocmd FileType fzf call s:FzfMouse()
 augroup END
 " mouse=r (set.vim) keeps terminal text selection while editing; inside fzf the mouse is on: click moves, double-click opens
@@ -85,20 +159,28 @@ endfunction
 
 " markdown table ------------------
 noremap zn f\|
+Desc nxo zn Следующая ячейка таблицы
 noremap <C-l> f\|
+Desc nxo <C-l> Следующая ячейка таблицы
 noremap <C-h> F\|
+Desc nxo <C-h> Предыдущая ячейка таблицы
 noremap zN f\|a
+Desc nxo zN Ввод в следующей ячейке
 inoremap <C-z>n <ESC>f\|a
+Desc i <C-z>n Ввод в следующей ячейке
 noremap zp F\|
+Desc nxo zp Предыдущая ячейка таблицы
 noremap zP F\|i
+Desc nxo zP Ввод в предыдущей ячейке
 inoremap <C-z>p <ESC>F\|i
+Desc i <C-z>p Ввод в предыдущей ячейке
 
 noremap <C-f> :Tabularize /\|<CR>
+Desc nxo <C-f> Выровнять таблицу по |
 " /markdown table ------------------
 
 " vim-multiple-cursors ---------------------
 let g:multi_cursor_use_default_mapping=0
-noremap <C-f> :Tabularize /\|<CR>
 let g:multi_cursor_start_word_key      = '<C-N>'
 let g:multi_cursor_select_all_word_key = '<A-n>'
 let g:multi_cursor_start_key           = 'g<C-N>'
@@ -111,8 +193,11 @@ let g:multi_cursor_quit_key            = '<Esc>'
 
 " spelling -------------------
 map <Leader>z [sz=1<CR>``
+Desc nxo <Leader>z Исправить предыдущую ошибку правописания
 map <Leader>Z ]sz=1<CR>``
+Desc nxo <Leader>Z Исправить следующую ошибку правописания
 map <F3> :setlocal spell! spelllang=ru_yo,en_us<CR>
+Desc nxo <F3> Проверка правописания вкл/выкл
 " /spelling ------------------
 
 " fzf ---------------------
@@ -162,11 +247,15 @@ function! s:FzfResume() abort
   call call('s:FzfUp', get(s:, 'fzf_last', [0, getcwd(), '']))
 endfunction
 nnoremap <silent> <Leader>R :call <SID>FzfResume()<CR>
+Desc n <Leader>R Повторить последний поиск
 nnoremap <silent> <Leader>p :call <SID>FzfUp(0, getcwd(), '')<CR>
+Desc n <Leader>p Файлы проекта
 nnoremap <silent> <Leader>r :Buffers<CR>
+Desc n <Leader>r Открытые буферы
 " Space q — close the buffer but keep its window and splits: show the previous buffer, then delete this one (by number, so a lone buffer works too)
 " a tmux terminal (below) also ends its tmux session; closing it any other way (:bd!, quitting) only detaches
 nnoremap <silent> <Leader>q :call <SID>BufClose()<CR>
+Desc n <Leader>q Закрыть буфер, оставить окно
 function! s:BufClose() abort
   let b = bufnr('%')
   if !empty(getbufvar(b, 'tmux_id')) | call system(s:tmux + ['kill-session', '-t', '=' . getbufvar(b, 'tmux_id')]) | endif
@@ -219,8 +308,11 @@ command! NewTerminalClaude call s:Terminal(1, 'claude', 'claude')
 " vimrc.vim); c jumps into this tab's claude window, else shows the last claude buffer / a new claude on the right,
 " and from claude (Esc Esc first) jumps back
 nnoremap <silent> <Leader>as :ClaudeCodeAdd %<CR>
+Desc n <Leader>as Файл в Claude
 xnoremap <silent> <Leader>as :ClaudeCodeSend<CR>
+Desc x <Leader>as Выделение в Claude
 nnoremap <silent> <Leader>ac :call <SID>ClaudeFocus()<CR>
+Desc n <Leader>ac Перейти в Claude и обратно
 function! s:ClaudeFocus() abort
   let pat = '/tmux:claude\d*$'
   if bufname() =~# pat | silent! wincmd p | return | endif
@@ -231,8 +323,10 @@ function! s:ClaudeFocus() abort
   if empty(bufs) | call s:Terminal(0, 'claude', 'claude') | else | execute 'buffer' bufs[0].bufnr | startinsert | endif
 endfunction
 nnoremap <silent> <Leader>f :call <SID>FzfUp(1, getcwd(), '')<CR>
+Desc n <Leader>f Поиск по тексту в проекте
 " visual: the selection's first line as the query, exact (') and spaces escaped, else fzf matches each word fuzzily
 xnoremap <silent> <Leader>f :<C-u>call <SID>FzfUp(1, getcwd(), "'" . escape(getregion(getpos("'<"), getpos("'>"), {'type': visualmode()})[0], ' '))<CR>
+Desc x <Leader>f Искать выделенное в проекте
 " Space o — file structure like Rider, in source order: LSP symbols in Neovim (roslyn), else ctags (:BTags)
 if has('nvim')
 lua << EOF
@@ -263,7 +357,9 @@ function! s:FileStructureSink(line) abort
   call call('cursor', map(split(a:line, ':')[:1], 'str2nr(v:val)'))
 endfunction
 nnoremap <silent> <Leader>o :call <SID>FileStructure()<CR>
+Desc n <Leader>o Структура файла
 nmap <Leader><Leader> :Commands<CR>
+Desc n <Leader><Leader> Команды
 " Space P — open a saved project (startify session: cwd + open files); :ProjectSave [name] saves it, default is the open project, else the cwd folder
 command! -nargs=? -complete=customlist,startify#session_list ProjectSave call mkdir(startify#get_session_path(), 'p') | execute 'SSave!' (!empty(<q-args>) ? <q-args> : filereadable(v:this_session) ? fnamemodify(resolve(v:this_session), ':t') : fnamemodify(getcwd(), ':t')) | redrawtabline
 " :ProjectDelete[!] [name] — default is the open project, ! skips the confirm
@@ -370,20 +466,23 @@ augroup project_cwd
   autocmd SessionLoadPost * call timer_start(0, {-> s:ProjectCd()})
 augroup END
 nnoremap <silent> <Leader>P :call ProjectPick()<CR>
+Desc n <Leader>P Открыть проект
 " /fzf ---------------------
 
 " change line with template
 map <Leader>x _yiw"zPf$Plxj
+Desc nxo <Leader>x Строка по шаблону из регистра z
 
 " lsp ---------------------
 " completion menu: Enter accepts the selected item (like Ctrl-y), otherwise a normal Enter
 inoremap <expr> <CR> complete_info(['selected']).selected != -1 ? "\<C-y>" : "\<CR>"
+Desc i <CR> Принять пункт автодополнения
 if has('nvim')
 lua << EOF
 -- Tab accepts the Copilot ghost text (vimrc.vim), otherwise a normal Tab
 vim.keymap.set('i', '<Tab>', function()
   if not vim.lsp.inline_completion.get() then return '<Tab>' end
-end, { expr = true, desc = 'Accept Copilot suggestion' })
+end, { expr = true, desc = 'Принять подсказку Copilot' })
 -- usages in fzf.vim with preview, Enter jumps to the selected one
 local function usages()
   vim.lsp.buf.references(nil, { on_list = function(t)
@@ -415,8 +514,8 @@ vim.api.nvim_create_autocmd('LspAttach', { group = vim.api.nvim_create_augroup('
       vim.fn.setqflist({}, ' ', t)
       vim.cmd(#t.items == 1 and 'cfirst' or 'copen')
     end })
-  end, { buffer = ev.buf })
-  vim.keymap.set('n', '<F12>', usages, { buffer = ev.buf })
+  end, { buffer = ev.buf, desc = 'Определение (на нём самом — использования)' })
+  vim.keymap.set('n', '<F12>', usages, { buffer = ev.buf, desc = 'Использования' })
   -- Space+m: menu of LSP commands, (key) is the direct shortcut
   vim.keymap.set('n', '<leader>m', function()
     local items = {
@@ -438,7 +537,7 @@ vim.api.nvim_create_autocmd('LspAttach', { group = vim.api.nvim_create_augroup('
     }
     vim.ui.select(items, { prompt = 'LSP', format_item = function(i) return i[1] end },
       function(i) if i then i[2]() end end)
-  end, { buffer = ev.buf })
+  end, { buffer = ev.buf, desc = 'Меню LSP' })
 end })
 EOF
 endif
@@ -451,7 +550,7 @@ if has('nvim')
 lua << EOF
 local ok, diffview = pcall(require, 'diffview')
 if ok then
-  local q = { { 'n', 'q', '<Cmd>DiffviewClose<CR>', { desc = 'Close diffview' } } }
+  local q = { { 'n', 'q', '<Cmd>DiffviewClose<CR>', { desc = 'Закрыть diffview' } } }
   diffview.setup({
     use_icons = pcall(require, 'nvim-web-devicons'), -- diffview errors on icons without it
     -- a project reopening a gitlab.nvim review as a plain diffview leaves it without gitlab's keymaps: c gives E21
@@ -565,10 +664,17 @@ if ok_gl then
 end
 EOF
 nnoremap <leader>gd <Cmd>DiffviewOpen<CR>
+Desc n <leader>gd Незакоммиченные изменения
 nnoremap <leader>gm <Cmd>exe 'DiffviewOpen' get(systemlist('git symbolic-ref -q --short refs/remotes/origin/HEAD 2>/dev/null'), 0, 'origin/master') . '...HEAD'<CR>
+Desc n <leader>gm Ветка против основной (как MR)
 nnoremap <leader>gh <Cmd>DiffviewFileHistory %<CR>
+Desc n <leader>gh История файла
 nnoremap <leader>gH <Cmd>DiffviewFileHistory<CR>
+Desc n <leader>gH История репозитория
 endif
+" Space g s — changed files (git status) in fzf with their diff as the preview, like telescope's git_status
+nnoremap <silent> <leader>gs :GFiles?<CR>
+Desc n <leader>gs Изменённые файлы (git status)
 " /git changes ---------------------
 
 " Russian layout ---------------------
@@ -611,8 +717,6 @@ local function twin(lhs, mods)
     local key = lhs:match('^<[^<>]+>', i)
     if key then
       local mod, ch = key:match('^<([CMA])%-(%a)>$')
-" Space g s — changed files (git status) in fzf with their diff as the preview, like telescope's git_status
-nnoremap <silent> <leader>gs :GFiles?<CR>
       local r = mods and mod and tr[mod == 'C' and ch:lower() or ch]
       out[#out + 1] = r and ('<' .. mod .. '-' .. r .. '>') or key
       i = i + #key

@@ -112,6 +112,9 @@ Plug 'seblyng/roslyn.nvim'
 " Claude Code IDE integration: claude sees the selection/open file, its edits come as diffs (setup in the lua block below)
 Plug 'coder/claudecode.nvim'
 
+" pause after a prefix (Space, g, z, Ctrl-w...): popup with the keys that can follow and their descriptions (mappings.vim)
+Plug 'folke/which-key.nvim'
+
 "Airline
 Plug 'vim-airline/vim-airline' "lean & mean status/tabline for vim that's light as air
 
@@ -194,15 +197,16 @@ vim.api.nvim_create_autocmd('FileType', {
     vim.wo[0][0].foldmethod = 'expr'
     vim.wo[0][0].foldexpr = 'v:lua.vim.treesitter.foldexpr()'
     vim.wo[0][0].foldlevel = 99
-    local function sel(lhs, capture)
-      vim.keymap.set({ 'x', 'o' }, lhs, function() require('nvim-treesitter-textobjects.select').select_textobject(capture, 'textobjects') end, { buffer = ev.buf })
+    local function sel(lhs, capture, desc)
+      vim.keymap.set({ 'x', 'o' }, lhs, function() require('nvim-treesitter-textobjects.select').select_textobject(capture, 'textobjects') end, { buffer = ev.buf, desc = desc })
     end
-    sel('af', '@function.outer'); sel('if', '@function.inner')
-    sel('aC', '@class.outer'); sel('iC', '@class.inner') -- ac/ic are gitgutter's hunk objects
-    sel('aa', '@parameter.outer'); sel('ia', '@parameter.inner') -- over argtextobj's here: it doesn't see generics or nested calls
+    sel('af', '@function.outer', 'Функция целиком'); sel('if', '@function.inner', 'Тело функции')
+    sel('aC', '@class.outer', 'Класс целиком'); sel('iC', '@class.inner', 'Тело класса') -- ac/ic are gitgutter's hunk objects
+    -- over argtextobj's here: it doesn't see generics or nested calls
+    sel('aa', '@parameter.outer', 'Аргумент с запятой'); sel('ia', '@parameter.inner', 'Аргумент')
     local move = function(fn) return function() require('nvim-treesitter-textobjects.move')[fn]('@function.outer', 'textobjects') end end
-    vim.keymap.set({ 'n', 'x', 'o' }, ']f', move('goto_next_start'), { buffer = ev.buf })
-    vim.keymap.set({ 'n', 'x', 'o' }, '[f', move('goto_previous_start'), { buffer = ev.buf })
+    vim.keymap.set({ 'n', 'x', 'o' }, ']f', move('goto_next_start'), { buffer = ev.buf, desc = 'Следующая функция' })
+    vim.keymap.set({ 'n', 'x', 'o' }, '[f', move('goto_previous_start'), { buffer = ev.buf, desc = 'Предыдущая функция' })
   end,
 })
 -- lookahead: daf before a function jumps forward to it, like targets.vim
