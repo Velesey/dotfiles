@@ -296,6 +296,35 @@ function _G.lsp_loading()
   end
   return table.concat(out, ' | ')
 end
+-- git blame of the cursor line at its end, like GitLens: author, date, commit summary; 300 ms after the cursor stops
+-- (own timer, not CursorHold: that waits 'updatetime', 4 s). --contents blames the buffer as edited, so line numbers
+-- match unsaved edits and new lines read as uncommitted; files outside git or untracked show nothing (blame fails)
+local blame_ns, blame_timer = vim.api.nvim_create_namespace('line_blame'), vim.uv.new_timer()
+local function blame_line()
+  local buf, file, lnum = vim.api.nvim_get_current_buf(), vim.api.nvim_buf_get_name(0), vim.fn.line('.')
+  if vim.bo[buf].buftype ~= '' or vim.fn.filereadable(file) == 0 then return end
+  local text = table.concat(vim.api.nvim_buf_get_lines(buf, 0, -1, false), '\n') .. '\n'
+  vim.system({ 'git', 'blame', '--porcelain', '-L', lnum .. ',' .. lnum, '--contents', '-', '--', file },
+    { cwd = vim.fs.dirname(file), stdin = text, text = true }, vim.schedule_wrap(function(r)
+      -- the cursor may have moved on while git ran
+      if r.code ~= 0 or vim.api.nvim_get_current_buf() ~= buf or vim.fn.line('.') ~= lnum then return end
+      local msg = 'Не закоммичено'
+      if not r.stdout:match('^0+ ') then
+        msg = r.stdout:match('\nauthor (.-)\n') .. ', ' .. os.date('%d.%m.%Y', tonumber(r.stdout:match('\nauthor%-time (%d+)')))
+          .. ' • ' .. r.stdout:match('\nsummary (.-)\n')
+      end
+      vim.api.nvim_buf_clear_namespace(buf, blame_ns, 0, -1)
+      vim.api.nvim_buf_set_extmark(buf, blame_ns, lnum - 1, 0, { virt_text = { { '    ' .. msg, 'Comment' } }, hl_mode = 'combine' })
+    end))
+end
+vim.api.nvim_create_autocmd({ 'CursorMoved', 'BufEnter', 'BufLeave', 'InsertEnter', 'InsertLeave' }, {
+  group = vim.api.nvim_create_augroup('line_blame', {}),
+  callback = function(ev)
+    vim.api.nvim_buf_clear_namespace(ev.buf, blame_ns, 0, -1)
+    blame_timer:stop()
+    if ev.event ~= 'InsertEnter' then blame_timer:start(300, 0, vim.schedule_wrap(blame_line)) end
+  end,
+})
 EOF
 endif
 
