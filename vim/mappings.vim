@@ -562,7 +562,7 @@ augroup project_save
 augroup END
 " a session restores the cwd it was saved with: ~ when VimR started there. Then cd to the git root (else the dir) of the
 " file it opened (current window, else its first file or tmux terminal), so Terminal/Claude and Space p start in the
-" project; the next save records it
+" project; the next save records it. The same for a file opened while the cwd is still ~ (VimR starts there; Vifm, :e)
 function! s:ProjectCd() abort
   if getcwd(-1) !=# expand('~') | return | endif
   let dirs = map(filter([bufnr('%')] + range(1, bufnr('$')), {_, b -> !empty(bufname(b))
@@ -576,6 +576,7 @@ augroup project_cwd
   autocmd!
   " sessions fire it via doautoall, once per buffer and in a temporary window: run once after, in the session's window
   autocmd SessionLoadPost * call timer_start(0, {-> s:ProjectCd()})
+  autocmd BufReadPost * if !exists('g:SessionLoad') | call s:ProjectCd() | endif
 augroup END
 nnoremap <silent> <Leader>P :call ProjectPick()<CR>
 Desc n <Leader>P Открыть проект
