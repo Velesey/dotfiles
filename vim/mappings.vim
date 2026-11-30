@@ -122,8 +122,9 @@ nnoremap x d
 Desc n x Вырезать
 xnoremap x d
 Desc x x Вырезать
-nnoremap xx dd
-Desc n xx Вырезать строку
+" xx: x after x (operator pending) is d, so dd; not an nnoremap xx, which makes x wait and a slow xx fail
+onoremap x d
+Desc o x Вырезать строку (xx)
 nnoremap X D
 Desc n X Вырезать до конца строки
 if has('nvim')
