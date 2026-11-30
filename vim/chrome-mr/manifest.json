@@ -1,0 +1,10 @@
+{
+  "manifest_version": 3,
+  "name": "VimR MR",
+  "version": "1.0",
+  "description": "Кнопка на странице MR в GitLab ezhee.net: проект в VimR и :MR",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAwNZWbNA1ncFXIGPhIXQ165k03ZwJHIZbKajafV9XpqEIrpWUDIszpDaX7s2kzXpEwblV+Gn8LMvbtCwFx/asyQ/Ny8IifW0hgzmrWur1YebEQM87olGX8JbIbTEk5QfzAwxb46DH3j99lb9YPw09mE+okI6XTup+4CIdOq4IbzyzcUKmfKXWhG93UWyK9giv43Gy8hcUO2ni+0lGV16pj9780BFtxDBuS8YROp/F87I9XtVquY8zX0JuWS3CifxqqzkNf/tprwqj04KKmICAS7sQLCl80wHGOAc1FDE9f4YMPgRxp3AQWd7OIgSkcKuryo+ssChLq8yMhpwYP24pLwIDAQAB",
+  "permissions": ["nativeMessaging"],
+  "background": { "service_worker": "background.js" },
+  "content_scripts": [{ "matches": ["https://ezhee.net/*/-/merge_requests/*"], "js": ["content.js"] }]
+}

@@ -543,6 +543,11 @@ function! s:ProjectFocus(name) abort
   if v:shell_error | echohl ErrorMsg | echom 'Window switch failed (Accessibility for VimR?): ' . out | echohl None | endif
   return out ==# '1'
 endfunction
+" the Chrome extension (chrome-mr/) runs it in the VimR window of the MR's project: that window to front, :MR url
+function! ProjectMR(url) abort
+  call s:ProjectFocus(ProjectLabel(''))
+  execute 'MR' a:url
+endfunction
 " open project: save its files/windows, asking first when ask is set (on switching, and on vim exit outside VimR)
 function! s:ProjectAskSave(ask) abort
   let cur = resolve(v:this_session)
@@ -743,35 +748,48 @@ if ok_gl then
     fi
   ]]
   local function notify_err(msg) vim.notify(msg, vim.log.levels.ERROR) end
-  vim.api.nvim_create_user_command('MR', function()
+  local function open_mr(mr)
+    if not mr then return end
+    local function switch(mode)
+      if require('gitlab.reviewer').is_open then require('gitlab.reviewer').close() end
+      vim.notify('MR !' .. mr.iid .. ': switching to ' .. mr.source_branch .. '...')
+      vim.system({ 'sh', '-c', mr_checkout, 'sh', mr.source_branch, mode }, { text = true }, vim.schedule_wrap(function(r)
+        if r.code ~= 0 then return notify_err('MR checkout: ' .. r.stderr) end
+        if r.stdout:find('stashed') then vim.notify('Local changes stashed ("before MR review")') end
+        if r.stdout:find('reset') then vim.notify('Local changes and untracked files deleted') end
+        -- what glc does after its checkout; a running server still holds the previous branch's MR
+        local state = require('gitlab.state')
+        state.chosen_mr_iid = mr.iid
+        if state.go_server_running then require('gitlab.server').restart(gitlab.review) else gitlab.review() end
+      end))
+    end
+    local changes = vim.fn.systemlist({ 'git', 'status', '--porcelain' })
+    if #changes == 0 then return switch('stash') end
+    -- straight from the MR picker's sink: fzf.vim focuses a popup opened there
+    local modes = { { 'stash', 'Stash: keep them in git stash' }, { 'reset', 'Reset: delete them and all untracked files' } }
+    vim.ui.select(modes, { prompt = #changes .. ' local changes', format_item = function(m) return m[2] end },
+      function(m) if m then switch(m[1]) end end)
+  end
+  -- :MR {url} — that MR, without the picker (the Chrome extension in chrome-mr/ passes the page's url)
+  vim.api.nvim_create_user_command('MR', function(o)
+    if o.args ~= '' then
+      local iid = o.args:match('/merge_requests/(%d+)$')
+      if not iid then return notify_err('Not an MR url: ' .. o.args) end
+      return vim.system({ 'glab', 'mr', 'view', iid, '-F', 'json' }, { text = true }, vim.schedule_wrap(function(r)
+        if r.code ~= 0 then return notify_err('glab mr view: ' .. r.stderr) end
+        local mr = vim.json.decode(r.stdout)
+        -- iids are per GitLab project: in another project's repo the same number is a different MR
+        if mr.web_url:lower() ~= o.args:lower() then return notify_err(o.args .. ' is not an MR of ' .. vim.fn.getcwd()) end
+        open_mr(mr)
+      end))
+    end
     vim.system({ 'glab', 'mr', 'list', '-F', 'json', '--per-page', '100' }, { text = true }, vim.schedule_wrap(function(list)
       if list.code ~= 0 then return notify_err('glab mr list: ' .. list.stderr) end
       vim.ui.select(vim.json.decode(list.stdout), { prompt = 'MR', format_item = function(m)
         return ('!%d %s [%s -> %s] (%s)'):format(m.iid, m.title, m.source_branch, m.target_branch, m.author.name)
-      end }, function(mr)
-        if not mr then return end
-        local function switch(mode)
-          if require('gitlab.reviewer').is_open then require('gitlab.reviewer').close() end
-          vim.notify('MR !' .. mr.iid .. ': switching to ' .. mr.source_branch .. '...')
-          vim.system({ 'sh', '-c', mr_checkout, 'sh', mr.source_branch, mode }, { text = true }, vim.schedule_wrap(function(r)
-            if r.code ~= 0 then return notify_err('MR checkout: ' .. r.stderr) end
-            if r.stdout:find('stashed') then vim.notify('Local changes stashed ("before MR review")') end
-            if r.stdout:find('reset') then vim.notify('Local changes and untracked files deleted') end
-            -- what glc does after its checkout; a running server still holds the previous branch's MR
-            local state = require('gitlab.state')
-            state.chosen_mr_iid = mr.iid
-            if state.go_server_running then require('gitlab.server').restart(gitlab.review) else gitlab.review() end
-          end))
-        end
-        local changes = vim.fn.systemlist({ 'git', 'status', '--porcelain' })
-        if #changes == 0 then return switch('stash') end
-        -- straight from this sink: fzf.vim focuses a popup opened here
-        local modes = { { 'stash', 'Stash: keep them in git stash' }, { 'reset', 'Reset: delete them and all untracked files' } }
-        vim.ui.select(modes, { prompt = #changes .. ' local changes', format_item = function(m) return m[2] end },
-          function(m) if m then switch(m[1]) end end)
-      end)
+      end }, open_mr)
     end))
-  end, {})
+  end, { nargs = '?' })
 end
 EOF
 nnoremap <leader>gd <Cmd>DiffviewOpen<CR>

@@ -1,0 +1,7 @@
+{
+  "name": "vimr.mr",
+  "description": "VimR MR: opens a project and its MR in VimR",
+  "path": "/Users/Shared/dotfiles/vim/chrome-mr/host.lua",
+  "type": "stdio",
+  "allowed_origins": ["chrome-extension://imnjibndpokpaemcobpahhnmceobekai/"]
+}
