@@ -374,7 +374,8 @@ function! s:TerminalOpen() abort
   " unconnected. Say so: /ide in it connects it here, if this nvim's start cwd (lock file workspace) holds claude's,
   " else /exit, :Claude, /resume
   let env = s:ClaudeEnv()
-  if !empty(env) && fnamemodify(name, ':t') =~# '^t\%(mux\|erm\):claude\d*$'
+  let claude = fnamemodify(name, ':t') =~# '^t\%(mux\|erm\):claude\d*$'
+  if !empty(env) && claude
     let old = matchstr(system(s:tmux + ['show-environment', '-t', '=' . b:tmux_id, 'CLAUDE_CODE_SSE_PORT']), '=\zs\d\+')
     if !empty(old) && old !=# env.CLAUDE_CODE_SSE_PORT
       call luaeval('vim.notify(_A, vim.log.levels.WARN)', 'Этот claude подключён к закрытому окну VimR: набери в нём /ide и выбери Neovim'
@@ -382,7 +383,11 @@ function! s:TerminalOpen() abort
     endif
   endif
   let opts = flatten(map(items(env), {_, kv -> ['-e', kv[0] . '=' . kv[1]]}))
-  call jobstart(s:tmux + ['new-session', '-A', '-s', b:tmux_id, '-c', dir] + opts + (empty(get(s:, 'cmd')) ? [] : [s:cmd]), {'term': v:true})
+  " claude (fullscreen /tui) scrolls itself on the wheel, which reaches it only through a tmux with mouse on (else nvim
+  " leaves terminal mode, and an outside terminal sends arrows: prompt history). Shells keep it off: the wheel scrolls
+  " nvim's scrollback (tmux-vimr.conf)
+  call jobstart(s:tmux + ['new-session', '-A', '-s', b:tmux_id, '-c', dir] + opts + (empty(get(s:, 'cmd')) ? [] : [s:cmd])
+        \ + (claude ? [';', 'set', 'mouse', 'on'] : []), {'term': v:true})
   " jobstart renamed the buffer to term://...: back to its own full name, so it can't clash with another buffer
   exe 'keepalt file' fnameescape(name)
   " fugitive takes a terminal's repo (git branch in the tabline, :Git) from the window's cwd, not where it was started;
