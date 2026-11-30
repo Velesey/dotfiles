@@ -599,6 +599,69 @@ end, { expr = true, desc = 'Принять подсказку Copilot' })
 vim.keymap.set('n', '<F8>', function()
   vim.diagnostic.jump({ count = 1, severity = vim.diagnostic.severity.ERROR, float = true })
 end, { desc = 'Следующая ошибка' })
+-- gf / gF also open a path a hard wrap split over lines: claude's TUI (any terminal app) breaks a long path at the
+-- window edge and indents the rest. The part under the cursor, if it touches its line's edge, joins the parts at the
+-- edges of the next/previous lines (3 each way); the longest join that is a file wins. Else (or no join needed)
+-- the built-in gf / gF
+local function wrapped_file()
+  local lnum, col = unpack(vim.api.nvim_win_get_cursor(0))
+  local function part(l, pat) -- fname chars in line l: text, start, end (byte offsets, end exclusive)
+    local m = vim.fn.matchstrpos(vim.fn.getline(l), pat)
+    return m[1], m[2], m[3]
+  end
+  local cur, s, e = part(lnum, '\\f*\\%' .. (col + 1) .. 'c\\f\\+')
+  if cur == '' then return end
+  local before, after = {}, {}
+  local l, edge = lnum, e
+  while #after < 3 and edge >= #vim.fn.getline(l):gsub('%s+$', '') do
+    local t, _, te = part(l + 1, '^\\s*\\zs\\f\\+')
+    if t == '' then break end
+    l, edge = l + 1, te
+    after[#after + 1] = { t, l, te }
+  end
+  l, edge = lnum, s
+  while #before < 3 and edge <= #vim.fn.getline(l):match('^%s*') do
+    local t, ts = part(l - 1, '\\f\\+\\ze\\s*$')
+    if t == '' then break end
+    l, edge = l - 1, ts
+    before[#before + 1] = t
+  end
+  local best
+  for i = 0, #before do
+    for j = 0, #after do
+      local name = cur
+      for k = 1, i do name = before[k] .. name end
+      for k = 1, j do name = name .. after[k][1] end
+      name = name:gsub('[.,:;!]+$', '') -- trailing punctuation, as gf drops it
+      if (i + j > 0) and (not best or #name > #best.name) and vim.fn.findfile(name) ~= '' then
+        best = { name = name, l = j == 0 and lnum or after[j][2], e = j == 0 and e or after[j][3] }
+      end
+    end
+  end
+  if not best then return end
+  return vim.fn.findfile(best.name), vim.fn.getline(best.l):sub(best.e + 1):match('^[:(](%d+)')
+end
+-- open: edit / split / tabedit, as the built-in key does; line: jump to the number after the path (the F keys)
+local function goto_file(keys, open, line)
+  local f, nr = wrapped_file()
+  if not f then
+    local ok, err = pcall(vim.cmd, 'normal! ' .. vim.keycode(keys))
+    if not ok then vim.api.nvim_echo({ { err:match('E%d+:.*') or err } }, true, { err = true }) end
+    return
+  end
+  vim.cmd[open](vim.fn.fnameescape(f))
+  if line and nr then vim.cmd(nr) end
+end
+for _, m in ipairs({
+  { 'gf', 'edit', false, 'Открыть файл под курсором' },
+  { 'gF', 'edit', true, 'Открыть файл на его строке' },
+  { '<C-w>f', 'split', false, 'Файл под курсором в сплите' },
+  { '<C-w>F', 'split', true, 'Файл на его строке в сплите' },
+  { '<C-w>gf', 'tabedit', false, 'Файл под курсором во вкладке' },
+  { '<C-w>gF', 'tabedit', true, 'Файл на его строке во вкладке' },
+}) do
+  vim.keymap.set('n', m[1], function() goto_file(m[1], m[2], m[3]) end, { desc = m[4] })
+end
 -- usages in fzf.vim with preview, Enter jumps to the selected one
 local function usages()
   vim.lsp.buf.references(nil, { on_list = function(t)
