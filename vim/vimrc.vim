@@ -167,6 +167,8 @@ endif
 if has('nvim')
     " noinsert: first item is pre-selected (not typed in), so Enter accepts it without Ctrl-n
     set completeopt=menuone,noinsert,popup
+    " LSP loading (lsp_loading below) in airline's lsp_progress part, which section c already has but leaves empty in nvim
+    call airline#parts#define_function('lsp_progress', 'v:lua.lsp_loading')
 lua << EOF
 -- roslyn.nvim only calls vim.lsp.enable() from setup()
 pcall(function() require('roslyn').setup() end)
@@ -264,6 +266,36 @@ vim.api.nvim_create_autocmd('LspAttach', { group = vim.api.nvim_create_augroup('
     end,
   })
 end })
+-- LSP loading in the statusline: $/progress tasks (indexing…) and Roslyn's solution load until it reports
+-- projectInitializationComplete. Own table: vim.lsp.status() pops the progress ring, so it empties after one redraw
+local lsp_tasks, roslyn_ready = {}, {}
+local lsp_status = vim.api.nvim_create_augroup('lsp_status', {})
+local function redraw() vim.cmd('redrawstatus!') end
+vim.api.nvim_create_autocmd('LspProgress', { group = lsp_status, callback = function(ev)
+  local p = ev.data.params
+  -- some server sends $/progress without a token (see noice above)
+  if type(p.value) ~= 'table' or p.token == nil then return end
+  local tasks = lsp_tasks[ev.data.client_id] or {}
+  lsp_tasks[ev.data.client_id] = tasks
+  tasks[p.token] = p.value.kind ~= 'end' and p.value or nil
+  redraw()
+end })
+vim.api.nvim_create_autocmd('User', { group = lsp_status, pattern = 'RoslynInitialized', callback = function(ev)
+  roslyn_ready[ev.data.client_id] = true
+  redraw()
+end })
+function _G.lsp_loading()
+  local out = {}
+  for _, c in ipairs(vim.lsp.get_clients()) do  -- live clients only, so a stopped server's tasks vanish
+    local parts = {}
+    for _, v in pairs(lsp_tasks[c.id] or {}) do
+      parts[#parts + 1] = (v.title or '') .. (v.message and ' ' .. v.message or '') .. (v.percentage and ' ' .. v.percentage .. '%' or '')
+    end
+    if #parts == 0 and c.name == 'roslyn' and not roslyn_ready[c.id] then parts[1] = 'загрузка решения' end
+    if #parts > 0 then out[#out + 1] = c.name .. ': ' .. table.concat(parts, ', ') end
+  end
+  return table.concat(out, ' | ')
+end
 EOF
 endif
 
