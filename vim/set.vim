@@ -18,7 +18,9 @@ let g:EasyMotion_smartcase = 1
 "set clipboard=unnamed,unnamedplus
 set invrelativenumber " use j and k for moving
 if has('mouse')
-  set mouse=r
+  " r: a terminal's own selection copies text. VimR (its nvim runs on the app's runtime) has none, so the mouse is nvim's:
+  " drag selects (visual mode), click moves the cursor
+  let &mouse = $VIMRUNTIME =~# '/VimR\.app/' ? 'a' : 'r'
 endif
 
 let g:table_mode_corner='|'
