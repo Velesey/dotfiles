@@ -14,14 +14,40 @@ function! ProjectLabel(none) abort
   return filereadable(v:this_session) ? fnamemodify(resolve(v:this_session), ':t') : a:none
 endfunction
 " git branch next to it: of the current buffer's repo (a :Terminal's is where it started, mappings.vim), short hash when
-" detached; fugitive caches HEAD by mtime
+" detached; fugitive caches HEAD by mtime. Then ↑ commits to push, ↓ to pull (to the upstream as of the last fetch)
 function! BranchLabel() abort
   if !exists('*FugitiveHead') | return '' | endif
-  let b = FugitiveHead(7)
+  let dir = FugitiveGitDir()
   " buffers fugitive finds no repo for (diffview://, files outside any repo): the cwd's
-  if empty(b) | let b = fugitive#Head(7, FugitiveExtractGitDir(getcwd())) | endif
-  return empty(b) ? '' : ' ⎇ ' . b
+  if empty(dir) | let dir = FugitiveExtractGitDir(getcwd()) | endif
+  let b = fugitive#Head(7, dir)
+  return empty(b) ? '' : ' ⎇ ' . b . (has('nvim') ? s:AheadBehind(dir) : '')
 endfunction
+" the tabline asks on every redraw: git counts in the background, at most every 5 s per repo, the last count meanwhile
+let s:ahead_behind = {}
+function! s:AheadBehind(dir) abort
+  let c = get(s:ahead_behind, a:dir, {'text': '', 'time': 0, 'job': 0})
+  let s:ahead_behind[a:dir] = c
+  if c.job <= 0 && localtime() - c.time >= 5
+    let c.time = localtime()
+    let c.job = jobstart(['git', '--git-dir', a:dir, 'rev-list', '--left-right', '--count', 'HEAD...@{upstream}'],
+          \ {'stdout_buffered': v:true, 'on_stdout': {_, out -> extend(c, {'out': out})}, 'on_exit': {_, code -> s:AheadBehindDone(c, code)}})
+  endif
+  return c.text
+endfunction
+" no upstream, detached HEAD: git fails, nothing shown
+function! s:AheadBehindDone(c, code) abort
+  let a:c.job = 0
+  let n = a:code ? [] : split(get(get(a:c, 'out', []), 0, ''))
+  let [ahead, behind] = len(n) == 2 ? map(n, 'str2nr(v:val)') : [0, 0]
+  let text = (ahead ? ' ↑' . ahead : '') . (behind ? ' ↓' . behind : '')
+  if text !=# a:c.text | let a:c.text = text | redrawtabline | endif
+endfunction
+augroup ahead_behind
+  autocmd!
+  " :Git commit / pull / push: count again at once
+  autocmd User FugitiveChanged call map(s:ahead_behind, 'extend(v:val, {"time": 0})') | redrawtabline
+augroup END
 " %@ProjectPick@...%X: clicking the name opens the project picker, like Space P (mappings.vim)
 " the buffers label is the one on the right; with several tabs airline also puts the tabs label on the left
 " the branch sits outside the name's block, in the bar's own colors (airline_tab's background is the fill's, so no
