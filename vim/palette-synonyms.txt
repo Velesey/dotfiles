@@ -71,6 +71,10 @@ gx                открыть ссылку url браузер open link brows
 :TerminalClaude   Claude в терминале | клод ии чат ассистент claude ai chat assistant terminal
 :Claude           Claude в терминале | клод ии чат ассистент claude ai chat assistant
 :NewTerminalClaude Новый Claude в терминале | новый клод ии чат new claude ai chat
+:TmuxTerminal     Терминал в tmux | терминал tmux консоль шелл не закрывается после выхода terminal shell console persistent detach
+:NewTmuxTerminal  Новый терминал в tmux | новый терминал tmux консоль new terminal shell console persistent detach
+:TmuxClaude       Claude в tmux | клод ии чат tmux не закрывается после выхода claude ai chat persistent detach
+:NewTmuxClaude    Новый Claude в tmux | новый клод ии чат tmux new claude ai chat persistent detach
 <Space>ac         клод ии чат перейти ассистент claude ai chat focus toggle
 <Space>as         файл в клод добавить контекст отправить claude add file context send mention
 :ClaudeCode       Claude Code: показать/скрыть | клод ии чат показать скрыть claude ai chat toggle
