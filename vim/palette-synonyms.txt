@@ -99,6 +99,7 @@ gx                открыть ссылку url браузер open link brows
 <Space>gm         гит дифф ветки ревью мр пулреквест git diff branch review merge request pr
 <Space>gh         гит история файла коммиты лог blame git file history log commits
 <Space>gH         гит история репозитория лог коммиты git log history commits repo
+<Space>gp         гит пул пулл подтянуть обновить скачать получить изменения синхронизировать git pull fetch update sync
 :DiffviewOpen     Дифф изменений | гит дифф изменения git diff changes view
 :DiffviewClose    Закрыть дифф | закрыть дифф close diff
 :DiffviewFileHistory История файла / репозитория | гит история файла лог git file history log

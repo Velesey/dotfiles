@@ -1038,6 +1038,16 @@ if ok_gl then
     end))
   end, { nargs = '?' })
 end
+-- Space g p — git pull in the background (VimR doesn't freeze on the network), then open buffers reload from disk.
+-- No prompts: one for a password would hang it unseen, so it fails instead
+vim.keymap.set('n', '<leader>gp', function()
+  vim.notify('git pull...')
+  vim.system({ 'git', 'pull' }, { text = true, cwd = vim.fn.getcwd(), env = { GIT_TERMINAL_PROMPT = '0' } },
+    vim.schedule_wrap(function(r)
+      vim.notify(vim.trim(r.stdout .. r.stderr), r.code == 0 and vim.log.levels.INFO or vim.log.levels.ERROR)
+      vim.cmd.checktime()
+    end))
+end, { desc = 'Подтянуть изменения (git pull)' })
 EOF
 nnoremap <leader>gd <Cmd>DiffviewOpen<CR>
 Desc n <leader>gd Незакоммиченные изменения
