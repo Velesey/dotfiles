@@ -479,6 +479,7 @@ function! s:ProjectRename(name) abort
   " save under the new name instead of rename(): SSave also re-points startify's __LAST__ link
   execute 'SSave!' a:name
   call delete(old)
+  call rename(s:CmdFile(fnamemodify(old, ':t')), s:CmdFile(a:name)) " its commands (Space d)
   redrawtabline " project name on top (ProjectLabel in vimrc.vim)
 endfunction
 command! -nargs=1 ProjectRename call s:ProjectRename(<q-args>)
@@ -580,6 +581,96 @@ augroup project_cwd
 augroup END
 nnoremap <silent> <Leader>P :call ProjectPick()<CR>
 Desc n <Leader>P Открыть проект
+" Space d — the open project's commands (build, tests...): Enter runs one, Ctrl-e edits the list (a file, a command per
+" line, its name, if any, after # at the end: dotnet build  # Сборка), Ctrl-o copies ones from other projects.
+" Kept in ~/.local/share/nvim/project-commands/<project>
+function! s:CmdFile(name) abort
+  return stdpath('data') . '/project-commands/' . a:name
+endfunction
+function! s:CmdList(file) abort
+  return filter(filereadable(a:file) ? readfile(a:file) : [], 'v:val =~# "\\S"')
+endfunction
+" [name, command]: the name is a shell comment, so the line runs as written; the last # (a quoted one before it is the command's)
+function! s:CmdSplit(line) abort
+  let m = matchlist(a:line, '^\s*\(.*\S\)\s\+#\s*\(.\{-}\)\s*$')
+  return empty(m) ? ['', trim(a:line)] : [m[2], m[1]]
+endfunction
+" fzf entries for [project, line] pairs: the index (hidden, --with-nth 2..), then project, name, command in columns
+function! s:CmdEntries(pairs) abort
+  let rows = map(copy(a:pairs), {_, p -> [p[0]] + s:CmdSplit(p[1])})
+  let wp = max(map(copy(rows), {_, r -> strdisplaywidth(r[0])}))
+  let wn = max(map(copy(rows), {_, r -> strdisplaywidth(r[1])}))
+  return map(rows, {i, r -> i . "\t" . s:CmdCol(r[0], wp, 35) . s:CmdCol(r[1], wn, 1) . r[2]})
+endfunction
+" a column padded to width, in an ANSI color (35 magenta, 1 bold); none when the whole column is empty
+function! s:CmdCol(text, width, color) abort
+  return a:width ? "\e[" . a:color . 'm' . a:text . repeat(' ', a:width - strdisplaywidth(a:text)) . "\e[0m  " : ''
+endfunction
+let s:cmd_fzf = ['--ansi', '--delimiter', "\t", '--with-nth', '2..']
+function! s:Cmds() abort
+  let name = ProjectLabel('')
+  if empty(name) | echo 'No project is open' | return | endif
+  let file = s:CmdFile(name)
+  let list = s:CmdList(file)
+  call fzf#run(fzf#wrap({'source': s:CmdEntries(map(copy(list), {_, l -> ['', l]})), 'sink*': function('s:CmdSink', [file, list]),
+        \ 'options': s:cmd_fzf + ['--expect', 'ctrl-e,ctrl-o', '--prompt', name . '> ', '--header',
+        \ "Enter — запустить, Ctrl-o — взять из других проектов\nCtrl-e — править: команда на строку, название в конце после #"]}))
+endfunction
+function! s:CmdSink(file, list, lines) abort
+  if a:lines[0] ==# 'ctrl-e'
+    call mkdir(fnamemodify(a:file, ':h'), 'p')
+    execute 'botright 10split' fnameescape(a:file)
+  elseif a:lines[0] ==# 'ctrl-o'
+    let pairs = []
+    for f in glob(fnamemodify(a:file, ':h') . '/*', 0, 1)
+      if f !=# a:file | let pairs += map(s:CmdList(f), {_, l -> [fnamemodify(f, ':t'), l]}) | endif
+    endfor
+    call fzf#run(fzf#wrap({'source': s:CmdEntries(pairs), 'sink*': function('s:CmdCopy', [a:file, map(copy(pairs), 'v:val[1]')]),
+          \ 'options': s:cmd_fzf + ['--multi', '--prompt', 'Copy> ', '--header', 'Tab — отметить, Enter — добавить в ' . fnamemodify(a:file, ':t')]}))
+  elseif len(a:lines) > 1
+    call s:CmdRun(a:list[str2nr(a:lines[1])])
+  endif
+endfunction
+" appends the picked ones whose command it doesn't have yet (named or not), then back to the list
+function! s:CmdCopy(file, list, lines) abort
+  let have = map(s:CmdList(a:file), 's:CmdSplit(v:val)[1]')
+  let add = []
+  for l in map(copy(a:lines), {_, e -> a:list[str2nr(e)]})
+    let c = s:CmdSplit(l)[1]
+    if index(have, c) < 0 | call add(add, l) | call add(have, c) | endif
+  endfor
+  call mkdir(fnamemodify(a:file, ':h'), 'p')
+  call writefile(add, a:file, 'a')
+  call s:Cmds()
+endfunction
+" output in a terminal at the bottom, in the project root; the cursor stays put. A rerun restarts its command (its window
+" if shown); another takes a finished run's window, or splits off beside the running ones
+function! s:CmdRun(cmd) abort
+  let back = win_getid()
+  let wins = filter(getwininfo(), {_, w -> !empty(getbufvar(w.bufnr, 'project_cmd'))})
+  let free = filter(copy(wins), {_, w -> getbufvar(w.bufnr, 'project_cmd') ==# a:cmd})
+        \ + filter(copy(wins), {_, w -> jobwait([getbufvar(w.bufnr, '&channel')], 0)[0] != -1})
+  if !empty(free) | call win_gotoid(free[0].winid)
+  elseif !empty(wins) | call win_gotoid(wins[-1].winid) | rightbelow vsplit
+  else | botright 15split | endif
+  enew
+  for b in getbufinfo()
+    if get(b.variables, 'project_cmd', '') ==# a:cmd | execute 'bwipeout!' b.bufnr | endif
+  endfor
+  let buf = bufnr()
+  call jobstart(a:cmd, {'term': v:true, 'cwd': getcwd(-1), 'on_exit': {... -> s:CmdDone(buf)}})
+  " unlisted: kept out of the session (its windows are closed before a save, vimrc.vim) and of the buffer list
+  setlocal nobuflisted
+  let b:project_cmd = a:cmd
+  call win_gotoid(back)
+endfunction
+" a finished run goes away with its window; hidden already: now
+function! s:CmdDone(buf) abort
+  if !bufexists(a:buf) | return | endif
+  if empty(win_findbuf(a:buf)) | execute 'bwipeout!' a:buf | else | call setbufvar(a:buf, '&bufhidden', 'wipe') | endif
+endfunction
+nnoremap <silent> <Leader>d :call <SID>Cmds()<CR>
+Desc n <Leader>d Команды проекта
 " /fzf ---------------------
 
 " change line with template
