@@ -105,7 +105,7 @@ gx                открыть ссылку url браузер open link brows
 :DiffviewToggleFiles Дифф: панель файлов вкл/выкл | панель файлов диффа toggle files panel
 :DiffviewFocusFiles Дифф: к панели файлов | панель файлов диффа focus files panel
 :DiffviewRefresh  Дифф: обновить | обновить дифф refresh diff
-:Git              Git-команда (fugitive) | гит фугитив команда git fugitive command
+:Git              Git: окно статуса или команда | гит фугитив команда git fugitive command
 :G                Git-команда (fugitive) | гит фугитив команда git fugitive command
 :GBrowse          Файл на GitLab в браузере | открыть на гитлабе в браузере git browse gitlab github web link
 :Gdiffsplit       Дифф файла с индексом | гит дифф файла сплит git diff file split
@@ -128,6 +128,38 @@ gx                открыть ссылку url браузер open link brows
 :GitGutterFold    Свернуть неизменённое | свернуть неизменённое git fold unchanged
 :GitGutterQuickFix Изменения в quickfix | гит изменения в quickfix git hunks list
 :MR               MR: выбрать и открыть ревью | мр мерж реквест ревью пулреквест открыть выбрать merge request review pr pull request gitlab
+# git-команды из git help -a (:Git push): ключ git-push, описание по-русски вместо английского от git
+git-pull          Подтянуть изменения | пул пулл подтянуть обновить скачать получить
+git-push          Отправить коммиты на сервер | пуш запушить отправить выложить
+git-fetch         Скачать изменения без слияния | фетч скачать получить обновить
+git-commit        Закоммитить | коммит закоммитить зафиксировать
+git-status        Что изменено (статус) | статус изменения
+git-add           Добавить в индекс | добавить индекс стейдж stage
+git-restore       Откатить файлы | откатить вернуть восстановить отменить изменения discard
+git-reset         Сбросить HEAD / индекс | ресет сбросить откатить отменить коммит undo
+git-revert        Отменить коммит новым коммитом | ревёрт отменить откатить коммит
+git-stash         Спрятать изменения | стэш стеш спрятать отложить временно
+git-switch        Переключить ветку | ветка переключить сменить branch checkout
+git-checkout      Переключить ветку / откатить файлы | чекаут ветка переключить
+git-branch        Ветки: список, создать, удалить | ветка ветки бранч
+git-merge         Слить ветку | мерж слить влить объединить
+git-rebase        Перебазировать ветку | ребейз перебазировать
+git-cherry-pick   Перенести коммит | черрипик перенести скопировать коммит
+git-log           История коммитов | лог история коммиты
+git-diff          Изменения (дифф) | дифф разница изменения сравнить
+git-show          Показать коммит | показать коммит
+git-blame         Авторы строк | блейм кто автор аннотации annotate
+git-tag           Теги | тег метка версия релиз
+git-clean         Удалить неотслеживаемые файлы | клин удалить очистить мусор untracked
+git-clone         Клонировать репозиторий | клон клонировать скачать
+git-remote        Удалённые репозитории | ремоут удалённый origin
+git-mv            Переместить / переименовать файл | переместить переименовать rename move
+git-rm            Удалить файл из git | удалить remove delete
+git-worktree      Рабочие копии (worktree) | ворктри рабочая копия
+git-bisect        Найти коммит с багом | бисект поиск бага
+git-grep          Поиск по репозиторию | греп поиск искать search
+git-reflog        Журнал HEAD: найти потерянное | рефлог потерянный коммит восстановить
+git-lfs           Большие файлы (Git LFS) | лфс большие файлы large files
 glc               мр выбрать ревью открыть merge request choose review pr gitlab
 glS               мр ревью текущей ветки начать merge request review start current branch pr
 glQ               мр закрыть ревью merge request close review

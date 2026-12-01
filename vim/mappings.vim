@@ -507,11 +507,28 @@ function! s:Palette() abort
     call add(s:palette, {'cmd': c.name, 'name': ':' . c.name, 'nargs': c.nargs, 'text': printf("%s%-40.40S\e[0m \e[36m:%s\e[0m",
           \ empty(d) ? "\e[2m" : '', empty(d) ? c.definition : d, c.name)})
   endfor
+  " git's commands as :Git {name} (fugitive runs it), git's description unless the file has one (key git-push)
+  for [name, d] in s:GitCommands()
+    let o = get(desc, 'git-' . name, '')
+    call add(s:palette, {'cmd': 'Git ' . name, 'name': 'git-' . name, 'nargs': '+',
+          \ 'text': printf("%-40.40S \e[36m:Git %s\e[0m", empty(o) ? d : o, name)})
+  endfor
   " the synonyms sit after a tab wider than any screen; --no-hscroll keeps a line from scrolling to a match there,
   " no ellipsis: else every line with synonyms ends in ··
   call fzf#run(fzf#wrap({'source': map(copy(s:palette), {i, p -> i . "\t" . p.text . "\t" . get(syn, p.name, '')}),
         \ 'sink': function('s:PaletteSink'), 'options': ['--ansi', '--delimiter', "\t", '--with-nth', '2..', '--tabstop', '1000',
         \ '--no-hscroll', '--ellipsis', '', '--tiebreak', 'index', '--prompt', 'Команды> ']}))
+endfunction
+" git help -a without the low-level commands and the guides; aliases and external ones (lfs) kept. Once per session
+function! s:GitCommands() abort
+  if !exists('s:git_cmds')
+    let [s:git_cmds, take] = [[], 0]
+    for l in systemlist(['git', 'help', '-a'])
+      if l !~# '^ ' | let take = l =~# 'Porcelain\|Ancillary\|Others\|External\|aliases' | continue | endif
+      if take | call add(s:git_cmds, matchlist(l, '^\s\+\(\S\+\)\s*\(.*\)')[1:2]) | endif
+    endfor
+  endif
+  return s:git_cmds
 endfunction
 function! s:PaletteSink(line) abort
   let p = s:palette[str2nr(a:line)]
