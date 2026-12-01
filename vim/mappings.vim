@@ -477,19 +477,37 @@ endfunction
 nnoremap <silent> <Leader>o :call <SID>FileStructure()<CR>
 Desc n <Leader>o Структура файла
 " Space Space — every mapping with a description (the which-key names, this buffer's too) and the user commands
-" (:MR, :Diffview…, no built-in Ex ones). Enter presses the keys; a command runs, or with arguments goes to the : line
+" (:MR, :Diffview…, no built-in Ex ones). Enter presses the keys; a command runs, or with arguments goes to the : line.
+" palette-synonyms.txt: words searched too but not shown (theme finds :Colors), a command's description before them
+" (... | words); a built-in Ex command there is listed
+let s:palette_synonyms = expand('<sfile>:p:h') . '/palette-synonyms.txt'
 function! s:Palette() abort
+  let [syn, desc] = [{}, {}]
+  for l in filter(readfile(s:palette_synonyms), 'v:val =~# "^[^# ]\\S*\\s\\+\\S"')
+    let [k, desc[k], syn[k]] = matchlist(l, '^\(\S\+\)\s\+\%(\(.\{-}\)\s*|\s*\)\=\(.*\)')[1:3]
+  endfor
   let seen = {}
   " buffer-local first: they shadow a global one with the same keys; non-ASCII lhs are the Cyrillic twins
   let maps = filter(nvim_buf_get_keymap(0, 'n') + nvim_get_keymap('n'),
         \ {_, m -> !empty(get(m, 'desc')) && m.lhs !~ '[^\x00-\x7f]' && !has_key(seen, m.lhs) && !empty(extend(seen, {m.lhs: 1}))})
   let s:palette = map(sort(maps, {a, b -> keytrans(a.lhsraw) ># keytrans(b.lhsraw) ? 1 : -1}),
-        \ {_, m -> {'keys': m.lhsraw, 'text': printf("%-40S \e[36m%s\e[0m", m.desc, keytrans(m.lhsraw))}})
+        \ {_, m -> {'keys': m.lhsraw, 'name': keytrans(m.lhsraw), 'text': printf("%-40S \e[36m%s\e[0m", m.desc, keytrans(m.lhsraw))}})
   let cmds = extend(nvim_get_commands({}), nvim_buf_get_commands(0, {}))
-  let s:palette += map(sort(values(cmds), {a, b -> a.name ># b.name ? 1 : -1}),
-        \ {_, c -> {'cmd': c.name, 'nargs': c.nargs, 'text': printf("%-40S \e[2m%s\e[0m", ':' . c.name, c.definition)}})
-  call fzf#run(fzf#wrap({'source': map(copy(s:palette), {i, p -> i . "\t" . p.text}), 'sink': function('s:PaletteSink'),
-        \ 'options': ['--ansi', '--delimiter', "\t", '--with-nth', '2..', '--tiebreak', 'index', '--prompt', 'Команды> ']}))
+  for k in filter(keys(syn), {_, k -> k[0] ==# ':' && !has_key(cmds, k[1:]) && exists(k) == 2})
+    let cmds[k[1:]] = {'name': k[1:], 'nargs': '?', 'definition': ''}
+  endfor
+  " laid out like a mapping, the command where the keys are; with no description of ours its own (a Lua command's desc,
+  " else its definition) dimmed and cut
+  for c in sort(values(cmds), {a, b -> a.name ># b.name ? 1 : -1})
+    let d = get(desc, ':' . c.name, '')
+    call add(s:palette, {'cmd': c.name, 'name': ':' . c.name, 'nargs': c.nargs, 'text': printf("%s%-40.40S\e[0m \e[36m:%s\e[0m",
+          \ empty(d) ? "\e[2m" : '', empty(d) ? c.definition : d, c.name)})
+  endfor
+  " the synonyms sit after a tab wider than any screen; --no-hscroll keeps a line from scrolling to a match there,
+  " no ellipsis: else every line with synonyms ends in ··
+  call fzf#run(fzf#wrap({'source': map(copy(s:palette), {i, p -> i . "\t" . p.text . "\t" . get(syn, p.name, '')}),
+        \ 'sink': function('s:PaletteSink'), 'options': ['--ansi', '--delimiter', "\t", '--with-nth', '2..', '--tabstop', '1000',
+        \ '--no-hscroll', '--ellipsis', '', '--tiebreak', 'index', '--prompt', 'Команды> ']}))
 endfunction
 function! s:PaletteSink(line) abort
   let p = s:palette[str2nr(a:line)]

@@ -1,0 +1,365 @@
+# Space Space (палитра в mappings.vim): строка — ключ как в палитре (<Space>p, glc, :Colors) и слова через пробел,
+# русские и английские: по ним ищет, но их не видно. У команды перед ними описание и |: его видно, как у сочетания
+# (у сочетания описание из Desc). Встроенная Ex-команда (:colorscheme) попадает в палитру, только если она есть здесь.
+
+# Поиск, файлы, буферы
+<Space><Space>    палитра команды сочетания клавиши command palette actions keymaps shortcuts
+<Space>p          найти файл открыть поиск файлов find file open goto quick open fuzzy
+<Space>f          искать текст поиск в файлах в проекте grep rg ripgrep find in files search text
+<Space>R          повторить поиск продолжить прошлый resume last search again
+<Space>r          буферы открытые файлы недавние переключить buffers recent switch opened
+<Space>o          структура символы функции методы классы outline symbols structure members navigate
+<Space>P          проекты сессия открыть проект сменить project session workspace open switch
+<Space>d          команды проекта сборка тесты запуск задачи build test run tasks
+<Space>q          закрыть файл буфер удалить close buffer delete kill
+gn                следующий буфер файл next buffer
+gp                предыдущий буфер файл previous buffer
+<C-E>             дерево файлов проводник сайдбар nerdtree explorer file tree sidebar
+<C-E><C-E>        показать текущий файл в дереве reveal locate find in tree
+gf                открыть файл путь под курсором go to file open path
+gF                открыть файл на строке путь go to file line
+<C-W>f            файл в сплите разделить окно split open file path
+<C-W>F            файл на строке в сплите split open file line
+<C-W>gf           файл в новой вкладке tab open file path
+<C-W>gF           файл на строке во вкладке tab open file line
+gx                открыть ссылку url браузер open link browser uri
+:Files            Файлы (fzf) | файлы найти файл find files
+:GFiles           Файлы в git | файлы git гит tracked find files
+:GitFiles         Файлы в git | файлы git гит tracked find files
+:Buffers          Открытые буферы | буферы открытые файлы buffers opened
+:History          Недавние файлы | недавние файлы история последние recent files history mru
+:Windows          Окна и вкладки | окна вкладки windows tabs
+:Lines            Строки во всех буферах | строки поиск во всех буферах lines search buffers
+:BLines           Строки текущего файла | строки поиск в файле lines search current file
+:Rg               Поиск текста (rg) | искать текст grep ripgrep search
+:RG               Поиск текста на лету (rg) | искать текст grep ripgrep live search
+:Ag               Поиск текста (ag) | искать текст grep silver searcher search
+:Locate           Найти файл (locate) | найти файл locate find
+:Tags             Теги проекта | теги символы ctags tags symbols
+:BTags            Теги файла | теги в файле ctags tags buffer
+:Marks            Метки (fzf) | метки закладки marks bookmarks
+:Jumps            История прыжков (fzf) | прыжки история переходов jumps jumplist back
+:Changes          Список правок | изменения список правок changes changelist
+:Maps             Сочетания клавиш (fzf) | сочетания клавиши маппинги keymaps mappings shortcuts
+:Commands         Все команды, со встроенными | команды все ex commands
+:Helptags         Справка: поиск по темам | справка помощь help docs
+:Filetypes        Тип файла (подсветка) | тип файла язык подсветка filetype language syntax
+:Snippets         Сниппеты | сниппеты шаблоны snippets templates
+:FZF              Файлы (голый fzf) | поиск файлов fzf find files
+:Vifm             Файловый менеджер Vifm | файловый менеджер проводник file manager explorer
+:NERDTreeToggle   Дерево файлов вкл/выкл | дерево файлов проводник file tree explorer sidebar
+:NERDTreeFind     Текущий файл в дереве | показать файл в дереве reveal locate tree
+:Explore          Проводник netrw | проводник netrw файлы explorer browse directory
+:Lexplore         Проводник netrw слева | проводник слева netrw explorer left
+:Sexplore         Проводник netrw в сплите | проводник в сплите netrw explorer split
+:Vexplore         Проводник netrw сбоку | проводник в вертикальном сплите netrw explorer vsplit
+:Hexplore         Проводник netrw снизу | проводник netrw explorer split
+:Texplore         Проводник netrw во вкладке | проводник во вкладке netrw explorer tab
+:Open             Открыть в программе macOS | открыть системой в программе в браузере open external system default app
+
+# Проекты, сессии, терминалы, Claude
+:ProjectSave      Сохранить проект | сохранить проект сессию save project session
+:ProjectDelete    Удалить проект | удалить проект сессию delete project session remove
+:ProjectRename    Переименовать проект | переименовать проект rename project session
+:Startify         Стартовый экран | стартовый экран начальный недавние проекты start screen dashboard welcome
+:SLoad            Загрузить сессию | загрузить сессию load session
+:SSave            Сохранить сессию | сохранить сессию save session
+:SDelete          Удалить сессию | удалить сессию delete session
+:SClose           Закрыть сессию | закрыть сессию close session
+:Terminal         Терминал | терминал консоль шелл terminal shell console
+:NewTerminal      Новый терминал | новый терминал консоль new terminal shell console
+:TerminalClaude   Claude в терминале | клод ии чат ассистент claude ai chat assistant terminal
+:Claude           Claude в терминале | клод ии чат ассистент claude ai chat assistant
+:NewTerminalClaude Новый Claude в терминале | новый клод ии чат new claude ai chat
+<Space>ac         клод ии чат перейти ассистент claude ai chat focus toggle
+<Space>as         файл в клод добавить контекст отправить claude add file context send mention
+:ClaudeCode       Claude Code: показать/скрыть | клод ии чат показать скрыть claude ai chat toggle
+:ClaudeCodeFocus  Claude Code: перейти/скрыть | клод перейти фокус claude focus
+:ClaudeCodeOpen   Claude Code: открыть | клод открыть claude open
+:ClaudeCodeClose  Claude Code: закрыть сессию | клод закрыть остановить claude close stop
+:ClaudeCodeAdd    Claude Code: файл в контекст | клод добавить файл контекст claude add file context
+:ClaudeCodeSend   Claude Code: отправить выделение | клод отправить выделение claude send selection
+:ClaudeCodeSendText Claude Code: отправить текст | клод отправить текст claude send text prompt
+:ClaudeCodeTreeAdd Claude Code: файлы из дерева | клод добавить из дерева claude add tree
+:ClaudeCodeDiffAccept Claude Code: принять дифф | клод принять изменения дифф claude accept diff apply
+:ClaudeCodeDiffDeny Claude Code: отклонить дифф | клод отклонить изменения дифф claude reject deny diff
+:ClaudeCodeCloseAllDiffs Claude Code: закрыть диффы | клод закрыть диффы claude close diffs
+:ClaudeCodeSelectModel Claude Code: выбрать модель | клод выбрать модель claude model opus sonnet
+:ClaudeCodeStatus Claude Code: статус | клод статус подключение claude status connection
+:ClaudeCodeStart  Claude Code: включить интеграцию | клод запустить интеграцию claude start integration
+:ClaudeCodeStop   Claude Code: выключить интеграцию | клод остановить интеграцию claude stop integration
+
+# Git и MR
+<Space>gs         гит статус изменённые файлы git status changed modified files
+<Space>gd         гит дифф незакоммиченные изменения git diff uncommitted changes working tree
+<Space>gm         гит дифф ветки ревью мр пулреквест git diff branch review merge request pr
+<Space>gh         гит история файла коммиты лог blame git file history log commits
+<Space>gH         гит история репозитория лог коммиты git log history commits repo
+:DiffviewOpen     Дифф изменений | гит дифф изменения git diff changes view
+:DiffviewClose    Закрыть дифф | закрыть дифф close diff
+:DiffviewFileHistory История файла / репозитория | гит история файла лог git file history log
+:DiffviewToggleFiles Дифф: панель файлов вкл/выкл | панель файлов диффа toggle files panel
+:DiffviewFocusFiles Дифф: к панели файлов | панель файлов диффа focus files panel
+:DiffviewRefresh  Дифф: обновить | обновить дифф refresh diff
+:Git              Git-команда (fugitive) | гит фугитив команда git fugitive command
+:G                Git-команда (fugitive) | гит фугитив команда git fugitive command
+:GBrowse          Файл на GitLab в браузере | открыть на гитлабе в браузере git browse gitlab github web link
+:Gdiffsplit       Дифф файла с индексом | гит дифф файла сплит git diff file split
+:Gvdiffsplit      Дифф файла с индексом, сбоку | гит дифф файла вертикальный git diff file vsplit
+:Gread            Откатить файл к индексу | откатить файл к индексу гит git checkout revert file
+:Gwrite           Файл в индекс (git add) | гит добавить файл в индекс git add stage file
+:GRename          Git: переименовать файл | гит переименовать файл git rename move file
+:GMove            Git: переместить файл | гит переместить файл git move rename file
+:GDelete          Git: удалить файл | гит удалить файл git delete remove file
+:Gclog            Коммиты в quickfix | гит лог коммиты в quickfix git log commits
+:Ggrep            Поиск по репозиторию (git grep) | гит греп поиск git grep search
+:Commits          Коммиты (fzf) | гит коммиты лог git commits log
+:BCommits         Коммиты файла (fzf) | гит коммиты файла лог git file commits log
+:GitGutterToggle  Значки git вкл/выкл | гит значки изменений на полях git gutter signs toggle
+:GitGutterStageHunk Изменение в индекс | гит добавить кусок в индекс git stage hunk add
+:GitGutterUndoHunk Откатить изменение | гит откатить кусок git undo revert hunk
+:GitGutterPreviewHunk Показать изменение | гит показать кусок изменения git preview hunk
+:GitGutterNextHunk Следующее изменение | следующее изменение git next hunk
+:GitGutterPrevHunk Предыдущее изменение | предыдущее изменение git previous hunk
+:GitGutterFold    Свернуть неизменённое | свернуть неизменённое git fold unchanged
+:GitGutterQuickFix Изменения в quickfix | гит изменения в quickfix git hunks list
+:MR               MR: выбрать и открыть ревью | мр мерж реквест ревью пулреквест открыть выбрать merge request review pr pull request gitlab
+glc               мр выбрать ревью открыть merge request choose review pr gitlab
+glS               мр ревью текущей ветки начать merge request review start current branch pr
+glQ               мр закрыть ревью merge request close review
+gl<C-R>           мр перезагрузить ревью обновить merge request reload refresh review
+gls               мр описание сводка merge request summary description
+gld               мр обсуждения комментарии треды merge request discussions comments threads
+gln               мр заметка комментарий merge request note comment
+glA               мр одобрить апрув merge request approve lgtm
+glR               мр отозвать одобрение merge request revoke approval unapprove
+glM               мр смержить влить merge request merge
+glm               мр автомерж merge request auto-merge
+glC               мр создать новый merge request create new pr
+glo               мр открыть в браузере гитлаб merge request open browser gitlab web
+glu               мр скопировать ссылку url merge request copy link url
+glp               мр пайплайн сборка ci merge request pipeline ci build status
+glD               мр черновики комментариев merge request drafts comments mode
+glP               мр опубликовать черновики merge request publish drafts comments
+glaa              мр добавить исполнителя merge request add assignee
+glad              мр убрать исполнителя merge request remove assignee
+glra              мр добавить ревьюера merge request add reviewer
+glrd              мр убрать ревьюера merge request remove reviewer
+glla              мр добавить метку лейбл merge request add label
+glld              мр убрать метку лейбл merge request remove label
+glrr              мр ребейз merge request rebase
+glrf              мр ребейз принудительно merge request force rebase
+glrs              мр ребейз без ci merge request rebase skip ci
+
+# LSP, ошибки, код
+gd                перейти к определению декларация go to definition declaration
+<F12>             использования ссылки где используется find usages references
+<Space>m          меню lsp действия рефакторинг lsp menu actions refactor
+grn               переименовать символ рефакторинг rename symbol refactor
+gra               действия исправление быстрое code action quick fix
+grr               использования ссылки references usages
+gri               реализации implementation
+grt               тип определение типа type definition
+grx               codelens запустить run
+gO                символы структура документа document symbols outline
+<F8>              следующая ошибка проблема диагностика next error problem diagnostic
+<C-W>d            показать ошибку диагностика под курсором show error diagnostic message float
+<C-W><C-D>        показать ошибку диагностика под курсором show error diagnostic message float
+]d                следующая ошибка диагностика next diagnostic error
+[d                предыдущая ошибка диагностика previous diagnostic error
+]D                последняя ошибка диагностика last diagnostic
+[D                первая ошибка диагностика first diagnostic
+]f                следующая функция метод next function method
+[f                предыдущая функция метод previous function method
+gc                закомментировать комментарий comment toggle
+gcc               закомментировать строку комментарий comment line toggle
+:Inspect          Подсветка под курсором | подсветка группа highlight inspect syntax group
+:InspectTree      Синтаксическое дерево | дерево синтаксиса treesitter ast syntax tree
+:EditQuery        Treesitter: редактор запросов | treesitter запрос query
+:TSUpdate         Обновить парсеры treesitter | обновить парсеры treesitter update parsers
+:TSInstall        Установить парсер treesitter | установить парсер treesitter install parser language
+:TSContext        Контекст функции сверху | контекст функции сверху treesitter context sticky
+:Sleuth           Определить отступы | отступы определить табы пробелы indent detect tabs spaces
+
+# Прыжки и движения
+<Space>s          прыжок по двум символам easymotion jump sneak 2 chars
+<Space>S          прыжок по двум символам во всех окнах easymotion jump windows
+<Space>t          прыжок до двух символов easymotion jump till
+<Space>F          прыжок к символу во всех окнах easymotion jump char windows
+<Space>L          прыжок к строке во всех окнах easymotion jump line windows
+<Space>j          прыжок к строке вниз easymotion jump line down
+<Space>k          прыжок к строке вверх easymotion jump line up
+<Space>h          прыжок влево по строке easymotion jump left
+<Space>l          прыжок вправо по строке easymotion jump right
+<Space>w          следующее слово camelcase snake_case subword next word
+<Space>b          предыдущее слово camelcase subword previous word back
+<Space>e          конец слова camelcase subword end word
+<Space>ge         конец предыдущего слова camelcase subword end
+<Space>iw         текстовый объект слово camelcase subword text object
+<Space>ib         текстовый объект слово назад camelcase subword
+<Space>ie         текстовый объект слово до конца camelcase subword
+]q                следующая quickfix ошибка next quickfix
+[q                предыдущая quickfix ошибка previous quickfix
+]Q                последняя quickfix last quickfix
+[Q                первая quickfix first quickfix
+]l                следующая в списке location next loclist
+[l                предыдущая в списке location previous loclist
+]b                следующий буфер next buffer
+[b                предыдущий буфер previous buffer
+]B                последний буфер last buffer
+[B                первый буфер first buffer
+]a                следующий аргумент next arg file
+[a                предыдущий аргумент previous arg file
+]t                следующий тег next tag
+[t                предыдущий тег previous tag
+]<Space>          пустая строка ниже вставить blank empty line below
+[<Space>          пустая строка выше вставить blank empty line above
+
+# Окна
+<Space>W          размер окна изменить ресайз resize window
+<C-W>mh           переместить окно влево поменять move window left swap
+<C-W>mj           переместить окно вниз поменять move window down swap
+<C-W>mk           переместить окно вверх поменять move window up swap
+<C-W>ml           переместить окно вправо поменять move window right swap
+
+# Правка, копирование, буфер обмена
+<Space>c          скопировать строку в буфер обмена copy line clipboard yank system
+<Space>v          вставить из буфера обмена paste clipboard system
+<Space>y          история копирования буфер обмена yank history clipboard ring
+<C-P>             вставка старее история копирования yank ring cycle previous paste
+<C-N>             мультикурсор выделить следующее вхождение multiple cursors next occurrence select word
+<Space>x          шаблон строки регистр z макрос template line register macro
+c                 изменить без копирования change no yank
+d                 удалить без копирования delete no yank black hole
+x                 вырезать cut
+p                 вставить после paste after
+P                 вставить перед paste before
+gP                вставить перед курсор после paste before
+:YankyRingHistory История копирования | история копирования yank history clipboard
+:YankyClearHistory Очистить историю копирования | очистить историю копирования clear yank history
+:Tabularize       Выровнять по символу | выровнять по символу таблица align columns
+:MultipleCursorsFind Мультикурсор по шаблону | мультикурсор найти multiple cursors find
+
+# Таблицы
+<C-F>             выровнять таблицу markdown align table format pipe
+zn                следующая ячейка таблицы next table cell
+zp                предыдущая ячейка таблицы previous table cell
+zN                ввод в следующей ячейке table cell next insert
+zP                ввод в предыдущей ячейке table cell previous insert
+:TableModeToggle  Режим таблиц вкл/выкл | режим таблиц markdown table mode toggle
+:Tableize         Текст в таблицу | текст в таблицу csv table convert
+:TableSort        Сортировать таблицу | сортировать таблицу table sort
+
+# Правописание
+<F3>              правописание орфография проверка spell check spelling toggle
+<Space>z          исправить ошибку правописания орфография spell fix previous
+<Space>Z          исправить ошибку правописания орфография spell fix next
+
+# Вид, плагины, настройки
+:Colors           Тема: выбрать с превью | тема цвета цветовая схема оформление выбрать theme color scheme colors appearance
+:AirlineTheme     Оформление статусной строки | оформление статусной строки airline statusline look
+:AirlineToggle    Статусная строка вкл/выкл | статусная строка показать скрыть airline statusline toggle
+:WhichKey         Подсказки сочетаний | подсказки сочетаний клавиши which key keymaps hints
+<Space>rr         перечитать конфиг перезагрузить настройки reload config source vimrc init
+:PlugInstall      Плагины: установить | плагины установить plugins install
+:PlugUpdate       Плагины: обновить | плагины обновить plugins update upgrade
+:PlugClean        Плагины: удалить лишние | плагины удалить лишние plugins clean remove
+:PlugStatus       Плагины: статус | плагины статус plugins status
+:PlugUpgrade      Плагины: обновить vim-plug | обновить vim-plug upgrade plugin manager
+:Man              Man-страница | мануал справка man page manual
+:Tutor            Учебник Vim | учебник обучение tutorial learn vimtutor
+
+# Остальное
+C                 изменить до конца строки change to end of line
+D                 удалить до конца строки delete to end of line
+S                 заменить строку change whole line
+X                 вырезать до конца строки cut to end of line
+s                 заменить символ substitute char
+]L                последняя в списке location last loclist
+[L                первая в списке location first loclist
+]<C-Q>            quickfix следующий файл next file
+[<C-Q>            quickfix предыдущий файл previous file
+]<C-L>            location следующий файл next file loclist
+[<C-L>            location предыдущий файл previous file loclist
+]A                последний аргумент last arg file
+[A                первый аргумент first arg file
+]T                последний тег last tag
+[T                первый тег first tag
+:DiffviewToggle   Дифф: показать/скрыть | дифф показать скрыть diff toggle
+:DiffviewLog      Дифф: лог | лог диффа diffview log
+:DiffviewDiffFiles Сравнить два файла | сравнить два файла дифф compare two files diff
+:DiffviewDiffDirs Сравнить две папки | сравнить две папки дифф compare directories diff
+:Gedit            Версия файла из git | гит версия файла открыть git show file revision
+:Gsplit           Версия файла из git в сплите | гит версия файла сплит git file revision split
+:Gvsplit          Версия файла из git сбоку | гит версия файла вертикальный git file revision vsplit
+:Gtabedit         Версия файла из git во вкладке | гит версия файла вкладка git file revision tab
+:Ghdiffsplit      Дифф файла с индексом, снизу | гит дифф горизонтальный git diff horizontal
+:Gwq              Файл в индекс и закрыть | гит добавить файл и закрыть git add stage close
+:Gcd              В корень репозитория | в корень репозитория каталог git root cd
+:Glcd             Окно в корень репозитория | окно в корень репозитория git root lcd
+:Gllog            Коммиты в location list | гит лог в location git log loclist
+:GitGutterEnable  Значки git вкл | гит значки включить git gutter enable
+:GitGutterDisable Значки git выкл | гит значки выключить git gutter disable
+:GitGutterAll     Значки git: обновить все | гит значки обновить все git gutter refresh all
+:GitGutterSignsToggle Значки git на полях вкл/выкл | гит значки на полях git gutter signs toggle
+:GitGutterLineHighlightsToggle Подсветка изменённых строк | гит подсветка строк изменений git highlight lines toggle
+:GitGutterLineNrHighlightsToggle Подсветка номеров изменённых строк | гит подсветка номеров строк git highlight numbers toggle
+:GitGutterQuickFixCurrentFile Изменения файла в quickfix | гит изменения файла в quickfix git hunks file list
+:GitGutterDiffOrig Дифф файла с индексом (gitgutter) | гит дифф с индексом git diff original
+:TableModeEnable  Режим таблиц вкл | режим таблиц включить table mode on enable
+:TableModeDisable Режим таблиц выкл | режим таблиц выключить table mode off disable
+:TableModeRealign Выровнять таблицу | выровнять таблицу table realign
+:TableAddFormula  Формула в ячейку | формула в таблице table formula
+:TableEvalFormulaLine Посчитать формулы таблицы | посчитать формулы таблицы table evaluate formula
+:TSUninstall      Удалить парсер treesitter | удалить парсер treesitter uninstall parser
+:TSLog            Лог treesitter | лог treesitter log
+:SignatureToggleSigns Метки на полях вкл/выкл | метки на полях показать скрыть marks signs toggle
+:SignatureListBufferMarks Метки файла | метки файла список marks list buffer
+:SignatureListGlobalMarks Глобальные метки | глобальные метки список marks list global
+:SignatureRefresh Обновить метки на полях | метки обновить marks refresh
+:AirlineToggleWhitespace Предупреждение о пробелах вкл/выкл | пробелы в конце предупреждение статусная строка trailing whitespace statusline
+:AirlineRefresh   Обновить статусную строку | обновить статусную строку refresh statusline
+:NoMatchParen     Подсветка пар скобок выкл | подсветка скобок выключить parentheses brackets match off
+:DoMatchParen     Подсветка пар скобок вкл | подсветка скобок включить parentheses brackets match on
+:PlugDiff         Плагины: что изменилось | плагины изменения после обновления plugins diff changes
+:PlugSnapshot     Плагины: снимок версий | плагины снимок версий plugins snapshot lock
+:UpdateRemotePlugins Обновить remote-плагины | обновить удалённые плагины remote plugins update
+
+# Встроенные команды (их в палитре нет без строки здесь)
+:colorscheme      Тема (цветовая схема) | тема цвета цветовая схема оформление theme color scheme colors appearance
+:help             Справка | справка помощь документация help docs documentation
+:messages         Сообщения и ошибки | сообщения ошибки лог вывод messages log errors history notifications
+:nohlsearch       Убрать подсветку поиска | убрать подсветку поиска no highlight search clear
+:checkhealth      Проверка настроек nvim | проверка здоровья диагностика настроек health check diagnose
+:checktime        Перечитать изменённые файлы | перечитать файлы с диска изменились reload files from disk
+:edit             Открыть / перечитать файл | открыть файл перечитать с диска reload edit open file
+:enew             Новый пустой буфер | новый пустой файл буфер new empty buffer file
+:write            Сохранить | сохранить файл save write
+:wall             Сохранить все | сохранить все файлы save all
+:saveas           Сохранить как | сохранить как save as
+:qall             Выйти | выйти закрыть всё quit exit close all
+:only             Закрыть другие окна | оставить одно окно закрыть остальные only close other windows
+:split            Разделить окно | разделить окно горизонтально split window horizontal
+:vsplit           Разделить окно вертикально | разделить окно вертикально split window vertical
+:tabnew           Новая вкладка | новая вкладка new tab
+:tabclose         Закрыть вкладку | закрыть вкладку close tab
+:bdelete          Закрыть буфер | закрыть буфер delete buffer close
+:cd               Сменить каталог | сменить каталог перейти в папку change directory cwd
+:lcd              Сменить каталог окна | сменить каталог окна change local directory cwd
+:pwd              Текущий каталог | текущий каталог папка current directory cwd where
+:registers        Регистры | регистры буферы копирования registers clipboard
+:marks            Метки | метки закладки marks bookmarks
+:jumps            История прыжков | история прыжков jumps
+:undolist         История отмены | история отмены undo history
+:earlier          Откатить на время назад | откатить по времени undo time back
+:later            Вернуть на время вперёд | вернуть по времени redo time forward
+:diffthis         Сравнить окна (дифф) | сравнить окна дифф diff this compare
+:diffoff          Выключить дифф | выключить дифф diff off
+:sort             Сортировать строки | сортировать строки sort lines
+:retab            Табы в пробелы | табы в пробелы отступы tabs to spaces indent convert
+:set              Настройка (опция) | настройка опция параметр перенос номера строк option setting wrap number
+:setfiletype      Тип файла (подсветка) | тип файла язык подсветка filetype language syntax
+:source           Выполнить файл | выполнить файл перечитать source run script
+:copen            Открыть quickfix | открыть quickfix список ошибок quickfix list errors
+:cclose           Закрыть quickfix | закрыть quickfix close quickfix
+:terminal         Терминал (встроенный) | терминал встроенный консоль terminal shell
