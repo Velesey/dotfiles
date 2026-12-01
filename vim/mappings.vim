@@ -615,13 +615,22 @@ augroup project_save
   " VimR quits with :qa! and doesn't wait for an answer (Cmd-Q), so there it saves without asking
   autocmd VimLeavePre * call s:ProjectAskSave(!get(g:, 'gui_vimr'))
 augroup END
-" a session restores the cwd it was saved with: ~ when VimR started there. Then cd to the git root (else the dir) of the
-" file it opened (current window, else its first file or tmux terminal), so Terminal/Claude and Space p start in the
-" project; the next save records it. The same for a file opened while the cwd is still ~ (VimR starts there; Vifm, :e)
-function! s:ProjectCd() abort
-  if getcwd(-1) !=# expand('~') | return | endif
-  let dirs = map(filter([bufnr('%')] + range(1, bufnr('$')), {_, b -> !empty(bufname(b))
-        \ && getbufvar(b, '&buftype') =~# '^\%(terminal\)\=$'}), {_, b -> fnamemodify(bufname(b), ':p:h')})
+" a session restores the cwd it was saved with: ~ when VimR started there, or another one when saved from a window that
+" had it (another project's) and so holding none of its files. Then cd to the git root (else the dir) of the file it
+" opened (current window, else its first file or terminal), so Terminal/Claude and Space p start in the project;
+" the next save records it. Terminals don't count as its files: they start in the cwd, so one opened in a wrong cwd is
+" saved there too. The same for a file opened while the cwd is still ~ (VimR starts there; Vifm, :e); any other cwd was
+" picked (nvim started in a terminal there)
+function! s:ProjectCd(session) abort
+  let cwd = getcwd(-1)
+  let bufs = filter([bufnr('%')] + range(1, bufnr('$')), {_, b -> buflisted(b) && !empty(bufname(b))
+        \ && getbufvar(b, '&buftype') =~# '^\%(terminal\)\=$'})
+  " a session's terminals are files until opened: tell them by name (<cwd>/tmux:name, <cwd>/term:name)
+  let files = filter(copy(bufs), {_, b -> empty(getbufvar(b, '&buftype')) && bufname(b) !~# '/t\%(mux\|erm\):[^/]*$'})
+  let elsewhere = a:session && !empty(files)
+        \ && empty(filter(copy(files), {_, b -> stridx(fnamemodify(bufname(b), ':p'), cwd . '/') == 0}))
+  if cwd !=# expand('~') && !elsewhere | return | endif
+  let dirs = map(files + bufs, {_, b -> fnamemodify(bufname(b), ':p:h')})
   let dir = get(filter(dirs, 'isdirectory(v:val)'), 0, '')
   if empty(dir) | return | endif
   let root = trim(system(['git', '-C', dir, 'rev-parse', '--show-toplevel']))
@@ -630,8 +639,8 @@ endfunction
 augroup project_cwd
   autocmd!
   " sessions fire it via doautoall, once per buffer and in a temporary window: run once after, in the session's window
-  autocmd SessionLoadPost * call timer_start(0, {-> s:ProjectCd()})
-  autocmd BufReadPost * if !exists('g:SessionLoad') | call s:ProjectCd() | endif
+  autocmd SessionLoadPost * call timer_start(0, {-> s:ProjectCd(1)})
+  autocmd BufReadPost * if !exists('g:SessionLoad') | call s:ProjectCd(0) | endif
 augroup END
 nnoremap <silent> <Leader>P :call ProjectPick()<CR>
 Desc n <Leader>P Открыть проект
