@@ -607,6 +607,14 @@ function! ProjectMR(url) abort
   call s:ProjectFocus(ProjectLabel(''))
   execute 'MR' a:url
 endfunction
+" Unity (unity-vimr/) opens a script in the VimR window of its project: with focus, that window to front (not in a new
+" window: in front already, and System Events can't see its menu bar yet); the file (if any) at the line
+function! ProjectEdit(file, line, focus) abort
+  if a:focus | call s:ProjectFocus(ProjectLabel('')) | endif
+  if empty(a:file) | return | endif
+  execute 'drop' fnameescape(a:file)
+  if a:line > 0 | execute a:line | execute 'normal! zvzz' | endif
+endfunction
 " open project: save its files/windows, asking first when ask is set (on switching, and on vim exit outside VimR)
 function! s:ProjectAskSave(ask) abort
   let cur = resolve(v:this_session)

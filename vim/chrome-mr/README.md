@@ -49,5 +49,6 @@ printf '\016\000\000\000{"cmd":"list"}' | /Users/Shared/dotfiles/vim/chrome-mr/h
 - `content.js` — список и кнопка на странице MR
 - `background.js` — передаёт запросы хосту (страница сама не может)
 - `host.lua` — хост native messaging (`nvim -l`): список проектов, поиск окна VimR, запуск `:MR`
+- `../vimr-windows.lua` — проекты Space P и окна VimR, общее с `../unity-vimr/open.lua`
 - `vimr.mr.json` — регистрация хоста в Chrome
 - `ProjectMR` и `:MR <url>` — в `../mappings.vim`
