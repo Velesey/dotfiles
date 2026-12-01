@@ -476,8 +476,33 @@ function! s:FileStructureSink(line) abort
 endfunction
 nnoremap <silent> <Leader>o :call <SID>FileStructure()<CR>
 Desc n <Leader>o Структура файла
-nmap <Leader><Leader> :Commands<CR>
-Desc n <Leader><Leader> Команды
+" Space Space — every mapping with a description (the which-key names, this buffer's too) and the user commands
+" (:MR, :Diffview…, no built-in Ex ones). Enter presses the keys; a command runs, or with arguments goes to the : line
+function! s:Palette() abort
+  let seen = {}
+  " buffer-local first: they shadow a global one with the same keys; non-ASCII lhs are the Cyrillic twins
+  let maps = filter(nvim_buf_get_keymap(0, 'n') + nvim_get_keymap('n'),
+        \ {_, m -> !empty(get(m, 'desc')) && m.lhs !~ '[^\x00-\x7f]' && !has_key(seen, m.lhs) && !empty(extend(seen, {m.lhs: 1}))})
+  let s:palette = map(sort(maps, {a, b -> keytrans(a.lhsraw) ># keytrans(b.lhsraw) ? 1 : -1}),
+        \ {_, m -> {'keys': m.lhsraw, 'text': printf("%-40S \e[36m%s\e[0m", m.desc, keytrans(m.lhsraw))}})
+  let cmds = extend(nvim_get_commands({}), nvim_buf_get_commands(0, {}))
+  let s:palette += map(sort(values(cmds), {a, b -> a.name ># b.name ? 1 : -1}),
+        \ {_, c -> {'cmd': c.name, 'nargs': c.nargs, 'text': printf("%-40S \e[2m%s\e[0m", ':' . c.name, c.definition)}})
+  call fzf#run(fzf#wrap({'source': map(copy(s:palette), {i, p -> i . "\t" . p.text}), 'sink': function('s:PaletteSink'),
+        \ 'options': ['--ansi', '--delimiter', "\t", '--with-nth', '2..', '--tiebreak', 'index', '--prompt', 'Команды> ']}))
+endfunction
+function! s:PaletteSink(line) abort
+  let p = s:palette[str2nr(a:line)]
+  let [keys, mode] = has_key(p, 'keys') ? [p.keys, 'm'] : [':' . p.cmd . (p.nargs ==# '0' ? "\r" : ' '), 'n']
+  " after what fzf.vim feeds a terminal window it returns to (<Plug>(fzf-normal)), else that hits a new popup / the : line
+  call timer_start(0, {-> feedkeys(keys, mode)})
+endfunction
+if has('nvim')
+  nnoremap <silent> <Leader><Leader> <Cmd>call <SID>Palette()<CR>
+else
+  nmap <Leader><Leader> :Commands<CR>
+endif
+Desc n <Leader><Leader> Команды и сочетания
 " Space P — open a saved project (startify session: cwd + open files); :ProjectSave [name] saves it, default is the open project, else the cwd folder
 command! -nargs=? -complete=customlist,startify#session_list ProjectSave call mkdir(startify#get_session_path(), 'p') | execute 'SSave!' (!empty(<q-args>) ? <q-args> : filereadable(v:this_session) ? fnamemodify(resolve(v:this_session), ':t') : fnamemodify(getcwd(), ':t')) | redrawtabline
 " :ProjectDelete[!] [name] — default is the open project, ! skips the confirm
