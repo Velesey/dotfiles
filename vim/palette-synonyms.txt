@@ -210,6 +210,7 @@ gO                символы структура документа document 
 [f                предыдущая функция метод previous function method
 gc                закомментировать комментарий comment toggle
 gcc               закомментировать строку комментарий comment line toggle
+:LspHighlight     LSP-подсветка: выкл/вкл | подсветка lsp семантическая выключить включить roslyn if define semantic tokens highlight toggle
 :Inspect          Подсветка под курсором | подсветка группа highlight inspect syntax group
 :InspectTree      Синтаксическое дерево | дерево синтаксиса treesitter ast syntax tree
 :EditQuery        Treesitter: редактор запросов | treesitter запрос query

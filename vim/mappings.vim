@@ -783,6 +783,12 @@ end, { expr = true, desc = 'Принять подсказку Copilot' })
 vim.keymap.set('n', '<F8>', function()
   vim.diagnostic.jump({ count = 1, severity = vim.diagnostic.severity.ERROR, float = true })
 end, { desc = 'Следующая ошибка' })
+-- :LspHighlight — LSP semantic highlight off/on in all buffers: Roslyn's paints over treesitter, e.g. in inactive #if code
+vim.api.nvim_create_user_command('LspHighlight', function()
+  local on = not vim.lsp.semantic_tokens.is_enabled()
+  vim.lsp.semantic_tokens.enable(on)
+  vim.notify('LSP-подсветка ' .. (on and 'вкл' or 'выкл'))
+end, { desc = 'LSP-подсветка: выкл/вкл' })
 -- gf / gF also open a path a hard wrap split over lines: claude's TUI (any terminal app) breaks a long path at the
 -- window edge and indents the rest. The part under the cursor, if it touches its line's edge, joins the parts at the
 -- edges of the next/previous lines (3 each way); the longest join that is a file wins. Else (or no join needed)
