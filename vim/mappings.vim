@@ -275,13 +275,15 @@ Desc nxo <F3> Проверка правописания вкл/выкл
 " fzf ---------------------
 " Space p — files, Space f — rg. In the popup Ctrl-O goes one directory up, Ctrl-D narrows to a subdirectory
 " (picked with fzf, Esc goes back), Ctrl-R goes to the dir the last search ended in, query kept; the header says so.
+" Ctrl-H — past searches of both (newest first, this nvim only): Enter reopens one in its dir with its query, Esc goes back
 " Tab / Shift-Tab mark lines, Alt-A all, Alt-D none (same as fzf.vim :Rg), Ctrl-A all / none; Enter with several marked sends them to quickfix
 function! s:FzfUp(rg, dir, query) abort
   let dir = fnamemodify(a:dir, ':p')
   let spec = {'dir': dir, 'sink*': function('s:FzfUpSink', [a:rg, dir]),
         \ 'options': ['--multi', '--bind', 'alt-a:select-all,alt-d:deselect-all,ctrl-a:toggle-all',
-        \             '--print-query', '--expect', 'ctrl-o,ctrl-d,ctrl-r,ctrl-t,ctrl-x,ctrl-v,esc',
-        \             '--header', 'Ctrl-O вверх · Ctrl-D подкаталог · Ctrl-R прошлый каталог',
+        \             '--print-query', '--expect', 'ctrl-o,ctrl-d,ctrl-r,ctrl-h,ctrl-t,ctrl-x,ctrl-v,esc',
+        \             '--header', "Ctrl-O вверх · Ctrl-D подкаталог · Ctrl-R прошлый каталог\n"
+        \                       . 'Ctrl-H прошлые поиски · Tab / Alt-A отметить, Enter — в quickfix',
         \             '--query', a:query, '--prompt', fnamemodify(dir, ':~')]}
   if a:rg
     let spec.source = 'rg --column --line-number --no-heading --color=always --smart-case -- ""'
@@ -293,16 +295,19 @@ function! s:FzfUpSink(rg, dir, lines) abort
   let [query, key] = a:lines[:1]
   " for Space R; Esc is in --expect only so that closing still lands here and is remembered
   let s:fzf_last = [a:rg, a:dir, query]
-  if key =~# '^ctrl-[odr]$'
+  if key =~# '^ctrl-[odrh]$'
     call s:FzfPopd()
     " direct call, not a timer: fzf.vim re-focuses a popup opened from a sink, a timer-opened one loses the next key
     if key ==# 'ctrl-o' | return s:FzfUp(a:rg, fnamemodify(a:dir, ':h:h'), query) | endif
     if key ==# 'ctrl-r' | return s:FzfUp(a:rg, get(s:, 'fzf_dir', a:dir), query) | endif
+    if key ==# 'ctrl-h' | return s:FzfHist(s:fzf_last) | endif
     " fd: subdirectories without hidden and .gitignored ones (Unity Library/ etc.), each with a trailing /
     return fzf#run(fzf#wrap({'source': 'fd --type d', 'dir': a:dir,
           \ 'sink*': {l -> [s:FzfPopd(), s:FzfUp(a:rg, a:dir . (l[0] ==# 'esc' ? '' : get(l, 1, '')), query)]},
           \ 'options': ['--expect', 'esc', '--prompt', fnamemodify(a:dir, ':~') . ' dir> ']}))
   endif
+  " for Ctrl-H: a search with a query, once (the latest first), at most 100
+  if query !=# '' | let s:fzf_hist = ([s:fzf_last] + filter(get(s:, 'fzf_hist', []), 'v:val !=# s:fzf_last'))[:99] | endif
   " for Ctrl-R, unless it ended in the window's own cwd: a plain Space p then Esc keeps the narrowed dir
   if a:dir !=# fnamemodify(w:fzf_pushd.origin, ':p') | let s:fzf_dir = a:dir | endif
   if key ==# 'esc' | return | endif
@@ -315,6 +320,13 @@ function! s:FzfUpSink(rg, dir, lines) abort
   let [file, lnum, col] = a:rg ? split(a:lines[2], ':')[:2] : [a:lines[2], 0, 0]
   execute get({'ctrl-t': 'tabedit', 'ctrl-x': 'split', 'ctrl-v': 'vsplit'}, key, 'edit') fnameescape(a:dir . file)
   if lnum | call cursor(lnum, col) | endif
+endfunction
+" back: [rg, dir, query] reopened on Esc
+function! s:FzfHist(back) abort
+  let hist = get(s:, 'fzf_hist', [])
+  call fzf#run(fzf#wrap({'source': map(copy(hist), {i, h -> i . "\t" . (h[0] ? 'текст ' : 'файлы ') . "\t" . fnamemodify(h[1], ':~') . "\t" . h[2]}),
+        \ 'sink*': {l -> [s:FzfPopd(), call('s:FzfUp', l[0] ==# 'esc' || len(l) < 2 ? a:back : hist[str2nr(l[1])])]},
+        \ 'options': ['--expect', 'esc', '--delimiter', "\t", '--with-nth', '2..', '--tiebreak', 'index', '--prompt', 'Прошлые поиски> ']}))
 endfunction
 " fzf lcd's this window to the popup dir before the sink and would restore it in the next popup instead
 function! s:FzfPopd() abort
