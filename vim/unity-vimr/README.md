@@ -40,10 +40,17 @@ Unity запускает приложение двумя способами: с 
 open -n /Users/Shared/dotfiles/vim/unity-vimr/UnityVimR.app --args ~/Documents/Projects/Madout_V22 10 ~/Documents/Projects/Madout_V22/Assets/Scripts/AGENTS.md
 ```
 
+## Запуск игры (Space d)
+
+В командах Space d Unity-проектов — `play.sh` («Запустить игру»): Unity с этим проектом открыта → её окно вперёд и
+Play (Cmd-P; повторно — Stop). Не открыта → открывается Unity версии из `ProjectSettings/ProjectVersion.txt`, после
+загрузки — запустить команду ещё раз. Новому Unity-проекту — Space d → Ctrl-o, взять из другого проекта.
+
 ## Файлы
 
 - `UnityVimR.app` — то, что выбирается в Unity; запускает `open.lua` с тем, что прислала Unity
 - `UnityVimR.swift` — его исходник; после правки: `swiftc -O -o UnityVimR.app/Contents/MacOS/UnityVimR UnityVimR.swift`
 - `open.lua` — поиск проекта и окна, открытие файла (`nvim -l`)
+- `play.sh` — запуск игры из Space d
 - `../vimr-windows.lua` — проекты Space P и окна VimR, общее с `../chrome-mr/host.lua`
 - `ProjectEdit` — в `../mappings.vim`
