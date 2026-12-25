@@ -984,6 +984,15 @@ if ok_gl then
       vim.api.nvim_create_autocmd({ 'VimEnter', 'ColorScheme' }, { callback = function() pcall(au.callback) end })
     end
   end
+  -- switching MRs restarts gitlab.nvim's server but its clear_data keeps the cache (ipairs over a keyed table): comments
+  -- went out with the previous MR's SHAs, GitLab answered 500. Only what the new review doesn't refetch: the open
+  -- discussions window reads the rest every 100 ms. Drop once fixed upstream (FIXME in lua/gitlab/state.lua)
+  local gl_state = require('gitlab.state')
+  local clear_data = gl_state.clear_data
+  gl_state.clear_data = function()
+    clear_data()
+    gl_state.MR_REVISIONS, gl_state.MERGEABILITY = nil, nil
+  end
   -- diffview's inline layout keeps the old side as a_file with no window; gitlab.nvim reads layout.a.file and errors.
   -- Give it that side: comments then work on new and unchanged lines (deleted ones are virtual lines, no cursor there)
   local reviewer = require('gitlab.reviewer')
