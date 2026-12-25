@@ -1056,17 +1056,24 @@ if ok_gl then
     end))
   end, { nargs = '?' })
 end
--- Space g p — git pull in the background (VimR doesn't freeze on the network), then open buffers reload from disk.
--- No prompts: one for a password would hang it unseen, so it fails instead
-vim.keymap.set('n', '<leader>gp', function()
-  vim.notify('git pull...')
-  vim.system({ 'git', 'pull' }, { text = true, cwd = vim.fn.getcwd(), env = { GIT_TERMINAL_PROMPT = '0' } },
-    vim.schedule_wrap(function(r)
-      vim.notify(vim.trim(r.stdout .. r.stderr), r.code == 0 and vim.log.levels.INFO or vim.log.levels.ERROR)
-      vim.cmd.checktime()
-    end))
-end, { desc = 'Подтянуть изменения (git pull)' })
+-- Space g p, :Git pull [args] (below) — git pull in a terminal split at the bottom, focused at once: its output shows as
+-- it goes, VimR doesn't freeze on the network (fugitive's :Git pull waits for it); when it ends, open buffers reload
+-- from disk and the tabline's ↑↓ count again. q closes it.
+-- No prompts: one for a password would wait in normal mode unnoticed, so it fails instead
+function _G.GitPull(args)
+  vim.cmd('botright 12new')
+  vim.bo.bufhidden = 'wipe'
+  vim.fn.jobstart(vim.list_extend({ 'git' }, vim.split(args, '%s+', { trimempty = true })), { term = true,
+    env = { GIT_TERMINAL_PROMPT = '0' }, on_exit = function() vim.cmd('checktime | call fugitive#DidChange()') end })
+  vim.keymap.set('n', 'q', '<Cmd>close<CR>', { buffer = true, desc = 'Закрыть вывод git pull' })
+end
+vim.keymap.set('n', '<leader>gp', function() GitPull('pull') end, { desc = 'Подтянуть изменения (git pull)' })
 EOF
+" :Git pull [args] goes to GitPull (above), other :Git to fugitive as before; set at VimEnter, as plugins load after this
+" file and fugitive's own :Git would replace it
+autocmd VimEnter * ++once command! -bang -nargs=? -range=-1 -complete=customlist,fugitive#Complete Git
+      \ if <q-args> =~# '^\s*pull\%(\s\|$\)' | call v:lua.GitPull(<q-args>)
+      \ | else | exe fugitive#Command(<line1>, <count>, +"<range>", <bang>0, "<mods>", <q-args>) | endif
 nnoremap <leader>gd <Cmd>DiffviewOpen<CR>
 Desc n <leader>gd Незакоммиченные изменения
 nnoremap <leader>gm <Cmd>exe 'DiffviewOpen' get(systemlist('git symbolic-ref -q --short refs/remotes/origin/HEAD 2>/dev/null'), 0, 'origin/master') . '...HEAD'<CR>
