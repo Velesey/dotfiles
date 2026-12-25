@@ -570,6 +570,12 @@ function! s:ProjectRename(name) abort
   redrawtabline " project name on top (ProjectLabel in vimrc.vim)
 endfunction
 command! -nargs=1 ProjectRename call s:ProjectRename(<q-args>)
+" names of files with unsaved edits, for Space P and :MR, which close everything
+" only real file buffers: NERDTree and other nofile/terminal buffers get 'modified' without holding edits
+function! UnsavedFiles() abort
+  let modified = filter(getbufinfo({'bufmodified': 1}), 'empty(getbufvar(v:val.bufnr, "&buftype"))')
+  return map(modified, 'empty(v:val.name) ? "[No Name]" : fnamemodify(v:val.name, ":~:.")')
+endfunction
 " global and with ...: it is also the click handler of the project name in the tabline (vimrc.vim), which passes 4 args
 function! ProjectPick(...) abort
   " from a click (runs on press): swallow its release first, landing outside the popup it takes fzf out of terminal mode
@@ -586,9 +592,7 @@ function! ProjectPick(...) abort
   let open = filter(getwininfo(), 'getbufvar(v:val.bufnr, "&filetype") ==# "fzf"')
   if !empty(open) | call win_gotoid(open[0].winid) | startinsert | return | endif
   " startify closes every buffer with %bdelete! on load, which drops unsaved edits
-  " only real file buffers: NERDTree and other nofile/terminal buffers get 'modified' without holding edits
-  let modified = filter(getbufinfo({'bufmodified': 1}), 'empty(getbufvar(v:val.bufnr, "&buftype"))')
-  call map(modified, 'empty(v:val.name) ? "[No Name]" : fnamemodify(v:val.name, ":~:.")')
+  let modified = UnsavedFiles()
   if !empty(modified)
     echohl WarningMsg | echom 'Save first: ' . join(modified, ', ') | echohl None
     return
@@ -1002,6 +1006,20 @@ if ok_gl then
     if not (l and not l.a and l.a_file) then return l end
     return setmetatable({ a = { file = l.a_file, focus = function() l.b:focus() end } }, { __index = l })
   end
+  -- a review (:MR, glc, glS) starts clean: every tab, window and buffer open before it is closed. One empty tab stays:
+  -- glQ can't close the only one. bdelete without ! keeps a buffer with unsaved edits; a terminal needs !, it ends (a tmux
+  -- one only detaches). Space d's runs are unlisted: they lose the window and finish in the background
+  local open_review = reviewer.open
+  reviewer.open = function()
+    reviewer.tabid = nil -- else a review closed here is reported closed late, and the new one is taken for it
+    vim.cmd('tabnew | tabonly!')
+    for _, b in ipairs(vim.fn.getbufinfo({ buflisted = 1 })) do
+      if b.bufnr ~= vim.api.nvim_get_current_buf() then
+        vim.cmd(('silent! bdelete%s %d'):format(vim.bo[b.bufnr].buftype == 'terminal' and '!' or '', b.bufnr))
+      end
+    end
+    open_review()
+  end
   -- :MR — pick an open MR; with local changes pick Stash or Reset; then in the background: stash or drop all changes,
   -- untracked too (Unity leaves .meta of folders the MR's branch tracks, and checkout refuses to overwrite them),
   -- fetch, check out its branch at origin's tip, open the review. glc does the same but blocks VimR for the checkout.
@@ -1024,6 +1042,9 @@ if ok_gl then
   local function notify_err(msg) vim.notify(msg, vim.log.levels.ERROR) end
   local function open_mr(mr)
     if not mr then return end
+    -- not on disk yet, so neither the stash nor the checkout below would see them
+    local unsaved = vim.fn.UnsavedFiles()
+    if #unsaved > 0 then return notify_err('Save first: ' .. table.concat(unsaved, ', ')) end
     local function switch(mode)
       if require('gitlab.reviewer').is_open then require('gitlab.reviewer').close() end
       vim.notify('MR !' .. mr.iid .. ': switching to ' .. mr.source_branch .. '...')
