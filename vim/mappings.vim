@@ -938,6 +938,7 @@ if ok then
   local q = { { 'n', 'q', '<Cmd>DiffviewClose<CR>', { desc = 'Закрыть diffview' } } }
   diffview.setup({
     use_icons = pcall(require, 'nvim-web-devicons'), -- diffview errors on icons without it
+    enhanced_diff_hl = true, -- deleted lines (left) red: vim paints lines missing in the other window as added on both sides
     -- a project reopening a gitlab.nvim review as a plain diffview leaves it without gitlab's keymaps: c gives E21
     restore_session = false,
     -- diffview's windows inherit the window's :lcd (a project may keep a subdir); gitlab.nvim runs git diff there with
@@ -955,7 +956,7 @@ if ok then
   })
   -- desert paints filler lines (DiffDelete) bright purple: faint gray dashes in diffview instead.
   -- Not DiffDelete itself: gitgutter derives its sign colors from it. :colorscheme clears it, so reapply
-  local function dim_filler() vim.api.nvim_set_hl(0, 'DiffviewDiffDelete', { fg = '#4e4e4e', ctermfg = 239 }) end
+  local function dim_filler() vim.api.nvim_set_hl(0, 'DiffviewDiffDeleteDim', { fg = '#4e4e4e', ctermfg = 239 }) end
   dim_filler()
   vim.api.nvim_create_autocmd('ColorScheme', { callback = dim_filler })
 end
